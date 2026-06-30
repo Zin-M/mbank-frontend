@@ -1,79 +1,93 @@
-
-import { Layout, Menu, Button, theme } from 'antd';
 import {
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
   DashboardOutlined,
   UserOutlined,
   SettingOutlined,
+  LogoutOutlined,
 } from '@ant-design/icons';
-import { Outlet, Link, useLocation } from '@tanstack/react-router';
+import { ProLayout } from '@ant-design/pro-components';
+import { Outlet, useLocation, useNavigate, Link } from '@tanstack/react-router';
+import { Dropdown } from 'antd';
 import { useAppStore } from '../store/useAppStore';
 
-const { Header, Sider, Content } = Layout;
-
-export const ManagerLayout: React.FC = () => {
-  const { isSidebarCollapsed, toggleSidebar } = useAppStore();
-  const {
-    token: { colorBgContainer, borderRadiusLG },
-  } = theme.useToken();
+export const ManagerLayout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { setUserRole } = useAppStore();
 
-  const menuItems = [
-    {
-      key: '/manager',
-      icon: <DashboardOutlined />,
-      label: <Link to="/manager">Dashboard</Link>,
-    },
-    {
-      key: '/manager/users',
-      icon: <UserOutlined />,
-      label: 'Manage Users', // Placeholder for link
-    },
-    {
-      key: '/manager/settings',
-      icon: <SettingOutlined />,
-      label: 'Settings', // Placeholder for link
-    },
-  ];
+  const handleLogout = () => {
+    setUserRole(null);
+    navigate({ to: '/login' });
+  };
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider trigger={null} collapsible collapsed={isSidebarCollapsed} theme="light">
-        <div style={{ height: 32, margin: 16, background: 'rgba(0, 0, 0, 0.05)', borderRadius: 6 }} />
-        <Menu
-          theme="light"
-          mode="inline"
-          selectedKeys={[location.pathname]}
-          items={menuItems}
-        />
-      </Sider>
-      <Layout>
-        <Header style={{ padding: 0, background: colorBgContainer, display: 'flex', alignItems: 'center' }}>
-          <Button
-            type="text"
-            icon={isSidebarCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={toggleSidebar}
-            style={{
-              fontSize: '16px',
-              width: 64,
-              height: 64,
-            }}
-          />
-          <h2 style={{ margin: 0, paddingLeft: 16 }}>Manager Portal</h2>
-        </Header>
-        <Content
+    <div
+      style={{
+        height: '100vh',
+      }}
+    >
+      <ProLayout
+        title="MBank Admin"
+        logo="https://gw.alipayobjects.com/zos/rmsportal/KDpgvguMpGfqaHPjicRK.svg"
+        layout="mix"
+        splitMenus={false}
+        location={{
+          pathname: location.pathname,
+        }}
+        route={{
+          path: '/manager',
+          routes: [
+            {
+              path: '/manager',
+              name: 'Dashboard',
+              icon: <DashboardOutlined />,
+            },
+            {
+              path: '/manager/users',
+              name: 'Manage Users',
+              icon: <UserOutlined />,
+            },
+            {
+              path: '/manager/settings',
+              name: 'Settings',
+              icon: <SettingOutlined />,
+            },
+          ],
+        }}
+        menuItemRender={(item, dom) => (
+          <Link to={item.path || '/manager'}>{dom}</Link>
+        )}
+        avatarProps={{
+          src: 'https://gw.alipayobjects.com/zos/antfincdn/efFD%24IOql2/weixintupian_20170331104822.jpg',
+          size: 'small',
+          title: 'Admin User',
+          render: (_, dom) => {
+            return (
+              <Dropdown
+                menu={{
+                  items: [
+                    {
+                      key: 'logout',
+                      icon: <LogoutOutlined />,
+                      label: 'Logout',
+                      onClick: handleLogout,
+                    },
+                  ],
+                }}
+              >
+                {dom}
+              </Dropdown>
+            );
+          },
+        }}
+      >
+        <div
           style={{
-            margin: '24px 16px',
-            padding: 24,
-            minHeight: 280,
-            background: colorBgContainer,
-            borderRadius: borderRadiusLG,
+            minHeight: 'calc(100vh - 120px)',
           }}
         >
           <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
+        </div>
+      </ProLayout>
+    </div>
   );
 };

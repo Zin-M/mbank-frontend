@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, redirect, Outlet } from '@tanstack/react-router';
 import { ManagerLayout } from '../layouts/ManagerLayout';
 import { CustomerLayout } from '../layouts/CustomerLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
@@ -10,7 +10,7 @@ import { useAppStore } from '../store/useAppStore';
 // Root Route
 export const rootRoute = createRootRoute({
   component: () => {
-    return <></>; // We could add a global provider here if needed, but it's done in App.tsx
+    return <Outlet />;
   },
 });
 
