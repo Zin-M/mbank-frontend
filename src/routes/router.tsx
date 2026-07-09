@@ -3,8 +3,13 @@ import { ManagerLayout } from '../layouts/ManagerLayout';
 import { CustomerLayout } from '../layouts/CustomerLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { ManagerDashboard } from '../pages/manager/Dashboard';
+import { ManageUsers } from '../pages/manager/ManageUsers';
+import { ManageCustomers } from '../pages/manager/ManageCustomers';
+import { SystemSettings } from '../pages/manager/SystemSettings';
 import { CustomerDashboard } from '../pages/customer/Dashboard';
 import { Login } from '../pages/auth/Login';
+import { ManagerLogin } from '../pages/auth/ManagerLogin';
+import { VerifyOtp } from '../pages/auth/VerifyOtp';
 import { useAppStore } from '../store/useAppStore';
 
 // Root Route
@@ -19,11 +24,11 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: () => {
-    const role = useAppStore.getState().userRole;
-    if (role === 'manager') {
+    const { userRole, accessToken } = useAppStore.getState();
+    if (userRole === 'manager' && accessToken) {
       throw redirect({ to: '/manager' });
     }
-    if (role === 'customer') {
+    if (userRole === 'customer' && accessToken) {
       throw redirect({ to: '/customer' });
     }
     throw redirect({ to: '/login' });
@@ -43,15 +48,30 @@ const loginRoute = createRoute({
   component: Login,
 });
 
+const managerLoginRoute = createRoute({
+  getParentRoute: () => authRoute,
+  path: '/manager/login',
+  component: ManagerLogin,
+});
+
+const verifyOtpRoute = createRoute({
+  getParentRoute: () => authRoute,
+  path: '/verify-otp',
+  component: VerifyOtp,
+  validateSearch: (search: Record<string, unknown>) => ({
+    email: (search.email as string) || '',
+  }),
+});
+
 // Manager Routes
 const managerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manager',
   component: ManagerLayout,
   beforeLoad: () => {
-    const role = useAppStore.getState().userRole;
-    if (role !== 'manager') {
-      throw redirect({ to: '/login' });
+    const { userRole, accessToken } = useAppStore.getState();
+    if (userRole !== 'manager' || !accessToken) {
+      throw redirect({ to: '/manager/login' });
     }
   }
 });
@@ -62,14 +82,32 @@ const managerDashboardRoute = createRoute({
   component: ManagerDashboard,
 });
 
+const manageUsersRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/users',
+  component: ManageUsers,
+});
+
+const manageCustomersRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/customers',
+  component: ManageCustomers,
+});
+
+const systemSettingsRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/settings',
+  component: SystemSettings,
+});
+
 // Customer Routes
 const customerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/customer',
   component: CustomerLayout,
   beforeLoad: () => {
-    const role = useAppStore.getState().userRole;
-    if (role !== 'customer') {
+    const { userRole, accessToken } = useAppStore.getState();
+    if (userRole !== 'customer' || !accessToken) {
       throw redirect({ to: '/login' });
     }
   }
@@ -84,8 +122,8 @@ const customerDashboardRoute = createRoute({
 // Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  authRoute.addChildren([loginRoute]),
-  managerRoute.addChildren([managerDashboardRoute]),
+  authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute]),
+  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, systemSettingsRoute]),
   customerRoute.addChildren([customerDashboardRoute]),
 ]);
 

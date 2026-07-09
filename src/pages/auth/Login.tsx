@@ -1,65 +1,291 @@
-
-import { Button, Checkbox, Form, Input, Card, Typography } from 'antd';
+import { useState } from 'react';
+import { Alert, Button, Form, Input, Tabs, Typography, message } from 'antd';
+import {
+  UserOutlined,
+  LockOutlined,
+  MailOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../../store/useAppStore';
+import { authService } from '../../services/authService';
+import type { AxiosError } from 'axios';
 
 const { Title } = Typography;
 
+type LoginFormValues = {
+  email: string;
+  password: string;
+};
+
+type RegisterFormValues = {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+};
+
 export const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { setUserRole } = useAppStore();
+  const { setUserRole, setTokens, setCustomerInfo } = useAppStore();
+  const [activeTab, setActiveTab] = useState<string>('login');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [registerLoading, setRegisterLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [registerError, setRegisterError] = useState<string | null>(null);
+  const [loginForm] = Form.useForm<LoginFormValues>();
+  const [registerForm] = Form.useForm<RegisterFormValues>();
 
-  const onFinish = (values: any) => {
-    console.log('Success:', values);
-    // Dummy authentication logic
-    if (values.username === 'manager') {
-      setUserRole('manager');
-      navigate({ to: '/manager' });
-    } else {
+  const handleLogin = async (values: LoginFormValues) => {
+    setLoginLoading(true);
+    setLoginError(null);
+    try {
+      const response = await authService.login({
+        email: values.email,
+        password: values.password,
+      });
+      const { data } = response.data;
+      setTokens(data.accessToken, data.refreshToken);
+      if (data.customer) {
+        setCustomerInfo({
+          id: data.customer.id,
+          fullName: data.customer.fullName,
+          email: data.customer.email,
+        });
+      }
       setUserRole('customer');
+      message.success('Logged in successfully!');
       navigate({ to: '/customer' });
+    } catch (err) {
+      const error = err as AxiosError<{ error?: string; message?: string }>;
+      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Login failed. Please check your credentials.';
+      setLoginError(errorMsg);
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleRegister = async (values: RegisterFormValues) => {
+    setRegisterLoading(true);
+    setRegisterError(null);
+    try {
+      await authService.register({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+      });
+      message.success('OTP sent to your email!');
+      navigate({
+        to: '/verify-otp',
+        search: { email: values.email },
+      });
+    } catch (err) {
+      const error = err as AxiosError<{ error?: string; message?: string }>;
+      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Registration failed. Please try again.';
+      setRegisterError(errorMsg);
+    } finally {
+      setRegisterLoading(false);
     }
   };
 
   return (
-    <Card style={{ width: 400, padding: '20px' }}>
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
-        <Title level={2}>MBank</Title>
-        <p>Login to your portal</p>
+    <div className="auth-card">
+      {/* Logo */}
+      <div className="auth-logo">
+        <div className="auth-logo-icon">M</div>
       </div>
-      <Form
-        name="basic"
-        initialValues={{ remember: true }}
-        onFinish={onFinish}
-        autoComplete="off"
-        layout="vertical"
-      >
-        <Form.Item
-          label="Username"
-          name="username"
-          rules={[{ required: true, message: 'Please input your username!' }]}
+      <Title level={3} className="auth-title">
+        MBank
+      </Title>
+      <p className="auth-subtitle">
+        {activeTab === 'login'
+          ? 'Sign in to your account'
+          : 'Create a new account'}
+      </p>
+
+      <Tabs
+        activeKey={activeTab}
+        onChange={(key) => {
+          setActiveTab(key);
+          setLoginError(null);
+          setRegisterError(null);
+        }}
+        centered
+        items={[
+          {
+            key: 'login',
+            label: 'Sign In',
+            children: (
+              <>
+                {loginError && (
+                  <Alert
+                    message={loginError}
+                    type="error"
+                    showIcon
+                    closable
+                    onClose={() => setLoginError(null)}
+                    style={{ marginBottom: 16, borderRadius: 10 }}
+                  />
+                )}
+                <Form
+                  form={loginForm}
+                  name="login"
+                  onFinish={handleLogin}
+                  autoComplete="off"
+                  layout="vertical"
+                  size="large"
+                >
+                <Form.Item
+                  name="email"
+                  rules={[
+                    { required: true, message: 'Please enter your email' },
+                    { type: 'email', message: 'Please enter a valid email' },
+                  ]}
+                >
+                  <Input
+                    prefix={<MailOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Email address"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="password"
+                  rules={[
+                    { required: true, message: 'Please enter your password' },
+                  ]}
+                >
+                  <Input.Password
+                    prefix={<LockOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Password"
+                  />
+                </Form.Item>
+
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    loading={loginLoading}
+                    className="auth-submit-btn"
+                  >
+                    Sign In
+                  </Button>
+                </Form.Item>
+              </Form>
+              </>
+            ),
+          },
+          {
+            key: 'register',
+            label: 'Sign Up',
+            children: (
+              <>
+                {registerError && (
+                  <Alert
+                    message={registerError}
+                    type="error"
+                    showIcon
+                    closable
+                    onClose={() => setRegisterError(null)}
+                    style={{ marginBottom: 16, borderRadius: 10 }}
+                  />
+                )}
+                <Form
+                  form={registerForm}
+                  name="register"
+                  onFinish={handleRegister}
+                  autoComplete="off"
+                  layout="vertical"
+                  size="large"
+                >
+                <Form.Item
+                  name="fullName"
+                  rules={[
+                    { required: true, message: 'Please enter your full name' },
+                    { min: 2, message: 'Name must be at least 2 characters' },
+                  ]}
+                >
+                  <Input
+                    prefix={<UserOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Full name"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="email"
+                  rules={[
+                    { required: true, message: 'Please enter your email' },
+                    { type: 'email', message: 'Please enter a valid email' },
+                  ]}
+                >
+                  <Input
+                    prefix={<MailOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Email address"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="password"
+                  rules={[
+                    { required: true, message: 'Please enter a password' },
+                    { min: 8, message: 'Password must be at least 8 characters' },
+                  ]}
+                >
+                  <Input.Password
+                    prefix={<LockOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Password (min 8 characters)"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="confirmPassword"
+                  dependencies={['password']}
+                  rules={[
+                    { required: true, message: 'Please confirm your password' },
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        if (!value || getFieldValue('password') === value) {
+                          return Promise.resolve();
+                        }
+                        return Promise.reject(
+                          new Error('Passwords do not match'),
+                        );
+                      },
+                    }),
+                  ]}
+                >
+                  <Input.Password
+                    prefix={<LockOutlined style={{ color: '#bfbfbf' }} />}
+                    placeholder="Confirm password"
+                  />
+                </Form.Item>
+
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    loading={registerLoading}
+                    className="auth-submit-btn"
+                  >
+                    Create Account
+                  </Button>
+                </Form.Item>
+              </Form>
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <div style={{ textAlign: 'center', marginTop: 12 }}>
+        <Button
+          type="link"
+          onClick={() => navigate({ to: '/manager/login' })}
+          style={{ color: '#8c8c8c', fontSize: 13 }}
         >
-          <Input placeholder="Hint: type 'manager' or 'customer'" />
-        </Form.Item>
-
-        <Form.Item
-          label="Password"
-          name="password"
-          rules={[{ required: true, message: 'Please input your password!' }]}
-        >
-          <Input.Password placeholder="Any password works for now" />
-        </Form.Item>
-
-        <Form.Item name="remember" valuePropName="checked">
-          <Checkbox>Remember me</Checkbox>
-        </Form.Item>
-
-        <Form.Item>
-          <Button type="primary" htmlType="submit" block>
-            Log in
-          </Button>
-        </Form.Item>
-      </Form>
-    </Card>
+          Manager Login →
+        </Button>
+      </div>
+    </div>
   );
 };

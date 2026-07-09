@@ -1,6 +1,7 @@
 import {
   DashboardOutlined,
   UserOutlined,
+  TeamOutlined,
   SettingOutlined,
   LogoutOutlined,
 } from '@ant-design/icons';
@@ -9,14 +10,17 @@ import { Outlet, useLocation, useNavigate, Link } from '@tanstack/react-router';
 import { Dropdown } from 'antd';
 import { useAppStore } from '../store/useAppStore';
 
+const superAdminRoles = new Set(['Admin', 'Super_Admin', 'SuperAdmin', 'SUPER_ADMIN']);
+
 export const ManagerLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { setUserRole } = useAppStore();
+  const { clearAuth, managerInfo } = useAppStore();
+  const isSuperAdmin = Boolean(managerInfo?.role && superAdminRoles.has(managerInfo.role));
 
   const handleLogout = () => {
-    setUserRole(null);
-    navigate({ to: '/login' });
+    clearAuth();
+    navigate({ to: '/manager/login' });
   };
 
   return (
@@ -47,10 +51,15 @@ export const ManagerLayout = () => {
               icon: <UserOutlined />,
             },
             {
+              path: '/manager/customers',
+              name: 'Manage Customers',
+              icon: <TeamOutlined />,
+            },
+            ...(isSuperAdmin ? [{
               path: '/manager/settings',
               name: 'Settings',
               icon: <SettingOutlined />,
-            },
+            }] : []),
           ],
         }}
         menuItemRender={(item, dom) => (
@@ -59,7 +68,7 @@ export const ManagerLayout = () => {
         avatarProps={{
           src: 'https://gw.alipayobjects.com/zos/antfincdn/efFD%24IOql2/weixintupian_20170331104822.jpg',
           size: 'small',
-          title: 'Admin User',
+          title: managerInfo?.fullName || 'Admin User',
           render: (_, dom) => {
             return (
               <Dropdown

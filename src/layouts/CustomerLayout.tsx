@@ -1,6 +1,8 @@
 
-import { Layout, Menu, theme } from 'antd';
-import { Outlet, Link, useLocation } from '@tanstack/react-router';
+import { Layout, Menu, theme, Button, Dropdown } from 'antd';
+import { Outlet, Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { useAppStore } from '../store/useAppStore';
 
 const { Header, Content, Footer } = Layout;
 
@@ -9,6 +11,13 @@ export const CustomerLayout: React.FC = () => {
     token: { colorBgContainer, borderRadiusLG },
   } = theme.useToken();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { clearAuth, customerInfo } = useAppStore();
+
+  const handleLogout = () => {
+    clearAuth();
+    navigate({ to: '/login' });
+  };
 
   const menuItems = [
     {
@@ -36,6 +45,26 @@ export const CustomerLayout: React.FC = () => {
           items={menuItems}
           style={{ flex: 1, minWidth: 0 }}
         />
+        <Dropdown
+          menu={{
+            items: [
+              {
+                key: 'logout',
+                icon: <LogoutOutlined />,
+                label: 'Logout',
+                onClick: handleLogout,
+              },
+            ],
+          }}
+        >
+          <Button
+            type="text"
+            icon={<UserOutlined />}
+            style={{ color: 'white', display: 'flex', alignItems: 'center', gap: 8 }}
+          >
+            {customerInfo?.fullName || 'Customer'}
+          </Button>
+        </Dropdown>
       </Header>
       <Content style={{ padding: '0 48px', marginTop: 24 }}>
         <div
@@ -55,3 +84,4 @@ export const CustomerLayout: React.FC = () => {
     </Layout>
   );
 };
+
