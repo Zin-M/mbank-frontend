@@ -1,6 +1,19 @@
 import React, { useRef, useState } from 'react';
-import { Button, message, Popconfirm, Space, Tag } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  Button,
+  Descriptions,
+  Divider,
+  Drawer,
+  Empty,
+  List,
+  message,
+  Popconfirm,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd';
+import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   ModalForm,
   ProFormSelect,
@@ -10,7 +23,22 @@ import {
 } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { customerService } from '../../services/customerService';
-import type { CreateCustomerInput, Customer, UpdateCustomerInput } from '../../services/customerService';
+import type {
+  CreateCustomerInput,
+  Customer,
+  CustomerDetail,
+  UpdateCustomerInput,
+} from '../../services/customerService';
+import { managerTransactionService } from '../../services/managerTransactionService';
+import type { ManagerTransaction } from '../../services/managerTransactionService';
+import {
+  formatCurrency,
+  isCredit,
+  TransactionStatusTag,
+  TransactionTypeTag,
+} from '../../components/transactionHelpers';
+
+const { Text } = Typography;
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   const response = (error as { response?: { data?: { error?: unknown; message?: unknown } } }).response;
@@ -76,7 +104,9 @@ const statusColorMap: Record<string, string> = {
   Active: 'success',
   Pending_Approval: 'processing',
   Suspended: 'warning',
+  Frozen: 'error',
   Rejected: 'error',
+  Unverified: 'default',
   Inactive: 'default',
 };
 
@@ -85,6 +115,30 @@ export const ManageCustomers: React.FC = () => {
   const [createModalVisible, handleCreateModalVisible] = useState(false);
   const [updateModalVisible, handleUpdateModalVisible] = useState(false);
   const [currentRow, setCurrentRow] = useState<Customer>();
+  const [viewRow, setViewRow] = useState<Customer>();
+  const [detail, setDetail] = useState<CustomerDetail>();
+  const [detailTxns, setDetailTxns] = useState<ManagerTransaction[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const openView = async (record: Customer) => {
+    setViewRow(record);
+    setDetail(undefined);
+    setDetailTxns([]);
+    setDetailLoading(true);
+
+    try {
+      const [detailData, txns] = await Promise.all([
+        customerService.getCustomer(record.id),
+        managerTransactionService.listTransactions({ customerId: record.id, limit: 10 }),
+      ]);
+      setDetail(detailData);
+      setDetailTxns(txns.data);
+    } catch (error) {
+      message.error(getErrorMessage(error, 'Unable to load customer details.'));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   const handleAdd = async (fields: CreateCustomerInput) => {
     const hide = message.loading('Adding customer...');
@@ -156,11 +210,11 @@ export const ManageCustomers: React.FC = () => {
       dataIndex: 'status',
       valueType: 'select',
       valueEnum: {
-        Active: { text: 'Active', status: 'Success' },
+        Unverified: { text: 'Unverified', status: 'Default' },
         Pending_Approval: { text: 'Pending Approval', status: 'Processing' },
-        Suspended: { text: 'Suspended', status: 'Warning' },
+        Active: { text: 'Active', status: 'Success' },
+        Frozen: { text: 'Frozen', status: 'Error' },
         Rejected: { text: 'Rejected', status: 'Error' },
-        Inactive: { text: 'Inactive', status: 'Default' },
       },
       render: (_, record) => {
         const status = record.status ?? (record.isActive === false ? 'Inactive' : 'Active');
@@ -198,6 +252,9 @@ export const ManageCustomers: React.FC = () => {
       valueType: 'option',
       render: (_, record) => (
         <Space>
+          <Button type="link" icon={<EyeOutlined />} onClick={() => openView(record)}>
+            View
+          </Button>
           <Button
             type="link"
             icon={<EditOutlined />}
@@ -356,11 +413,11 @@ export const ManageCustomers: React.FC = () => {
           name="status"
           label="Status"
           valueEnum={{
-            Active: 'Active',
+            Unverified: 'Unverified',
             Pending_Approval: 'Pending Approval',
-            Suspended: 'Suspended',
+            Active: 'Active',
+            Frozen: 'Frozen',
             Rejected: 'Rejected',
-            Inactive: 'Inactive',
           }}
         />
         <ProFormSwitch
@@ -368,6 +425,80 @@ export const ManageCustomers: React.FC = () => {
           label="Active Status"
         />
       </ModalForm>
+
+      <Drawer
+        title="Customer Account Detail"
+        width={520}
+        open={viewRow !== undefined}
+        onClose={() => setViewRow(undefined)}
+        destroyOnClose
+      >
+        <Spin spinning={detailLoading}>
+          <Descriptions title="Profile" column={1} size="small" bordered>
+            <Descriptions.Item label="Full Name">
+              {detail?.fullName ?? viewRow?.fullName ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Email">
+              {detail?.email ?? viewRow?.email ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Status">
+              {(() => {
+                const status = detail?.status ?? viewRow?.status;
+                return status ? (
+                  <Tag color={statusColorMap[status] ?? 'default'}>{status.replace('_', ' ')}</Tag>
+                ) : '—';
+              })()}
+            </Descriptions.Item>
+            {detail?.tierName && (
+              <Descriptions.Item label="Tier">{detail.tierName}</Descriptions.Item>
+            )}
+            {detail?.branchName && (
+              <Descriptions.Item label="Branch">{detail.branchName}</Descriptions.Item>
+            )}
+            <Descriptions.Item label="Customer ID">
+              <Text copyable style={{ fontSize: 12 }}>{detail?.id ?? viewRow?.id}</Text>
+            </Descriptions.Item>
+          </Descriptions>
+
+          <Descriptions title="Account" column={1} size="small" bordered style={{ marginTop: 24 }}>
+            <Descriptions.Item label="Account Number">
+              {detail?.accountNumber ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Balance">
+              {detail?.balance !== undefined ? formatCurrency(detail.balance) : '—'}
+            </Descriptions.Item>
+          </Descriptions>
+
+          <Divider orientation="left" style={{ marginTop: 24 }}>Recent Transactions</Divider>
+          {detailTxns.length === 0 ? (
+            <Empty description="No transactions" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          ) : (
+            <List
+              dataSource={detailTxns}
+              renderItem={(txn) => (
+                <List.Item
+                  extra={(
+                    <Text strong style={{ color: isCredit(txn.type) ? '#3f8600' : '#cf1322' }}>
+                      {isCredit(txn.type) ? '+' : '-'}
+                      {formatCurrency(txn.amount)}
+                    </Text>
+                  )}
+                >
+                  <List.Item.Meta
+                    title={(
+                      <Space size={4} wrap>
+                        <TransactionTypeTag type={txn.type} />
+                        <TransactionStatusTag status={txn.status} />
+                      </Space>
+                    )}
+                    description={txn.createdAt ? new Date(txn.createdAt).toLocaleString() : undefined}
+                  />
+                </List.Item>
+              )}
+            />
+          )}
+        </Spin>
+      </Drawer>
     </div>
   );
 };

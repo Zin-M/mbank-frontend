@@ -4,6 +4,7 @@ import {
   normalizeItemResponse,
   normalizeListResponse,
   pickBoolean,
+  pickNumber,
   pickString,
   shouldTryNextEndpoint,
   type ApiListResult,
@@ -17,6 +18,13 @@ export interface Customer {
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CustomerDetail extends Customer {
+  accountNumber?: string;
+  balance?: number;
+  tierName?: string;
+  branchName?: string;
 }
 
 export interface CreateCustomerInput {
@@ -78,6 +86,40 @@ const mapCustomer = (item: unknown): Customer | undefined => {
   };
 };
 
+const asRecord = (value: unknown): Record<string, unknown> | undefined => (
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+);
+
+// The detail endpoint enriches the customer with account/tier/branch context,
+// which may arrive flat or nested — probe both tolerantly.
+const mapCustomerDetail = (item: unknown): CustomerDetail | undefined => {
+  const base = mapCustomer(item);
+  const record = asRecord(item);
+  if (!base || !record) {
+    return base as CustomerDetail | undefined;
+  }
+
+  const account = asRecord(record.account);
+  const tier = asRecord(record.tier);
+  const branch = asRecord(record.branch);
+
+  return {
+    ...base,
+    accountNumber:
+      pickString(record, ['accountNumber', 'account_number'])
+      ?? (account ? pickString(account, ['accountNumber', 'account_number', 'number']) : undefined),
+    balance:
+      pickNumber(record, ['balance', 'availableBalance'])
+      ?? (account ? pickNumber(account, ['balance', 'availableBalance']) : undefined),
+    tierName:
+      pickString(record, ['tierName'])
+      ?? (tier ? pickString(tier, ['name', 'title']) : undefined),
+    branchName:
+      pickString(record, ['branchName'])
+      ?? (branch ? pickString(branch, ['name', 'title']) : undefined),
+  };
+};
+
 const getFirstAvailableList = async <T>(
   paths: string[],
   mapItem: (item: unknown) => T | undefined,
@@ -130,6 +172,11 @@ const sendToFirstAvailableEndpoint = async <T>(
 export const customerService = {
   listCustomers(params?: CustomerListParams): Promise<ApiListResult<Customer>> {
     return getFirstAvailableList(customerListPaths, mapCustomer, params);
+  },
+
+  async getCustomer(customerId: string): Promise<CustomerDetail | undefined> {
+    const response = await api.get<unknown>(`/manager/customers/${customerId}`);
+    return normalizeItemResponse(response.data, mapCustomerDetail);
   },
 
   createCustomer(data: CreateCustomerInput) {

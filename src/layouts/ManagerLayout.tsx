@@ -4,11 +4,15 @@ import {
   TeamOutlined,
   SettingOutlined,
   LogoutOutlined,
+  TransactionOutlined,
+  AuditOutlined,
 } from '@ant-design/icons';
 import { ProLayout } from '@ant-design/pro-components';
 import { Outlet, useLocation, useNavigate, Link } from '@tanstack/react-router';
 import { Dropdown } from 'antd';
 import { useAppStore } from '../store/useAppStore';
+import { MonitorProvider } from '../hooks/MonitorContext';
+import { AlertBell } from '../components/AlertBell';
 
 const superAdminRoles = new Set(['Admin', 'Super_Admin', 'SuperAdmin', 'SUPER_ADMIN']);
 
@@ -24,6 +28,7 @@ export const ManagerLayout = () => {
   };
 
   return (
+    <MonitorProvider>
     <div
       style={{
         height: '100vh',
@@ -34,6 +39,7 @@ export const ManagerLayout = () => {
         logo="https://gw.alipayobjects.com/zos/rmsportal/KDpgvguMpGfqaHPjicRK.svg"
         layout="mix"
         splitMenus={false}
+        actionsRender={() => [<AlertBell key="alerts" />]}
         location={{
           pathname: location.pathname,
         }}
@@ -54,6 +60,16 @@ export const ManagerLayout = () => {
               path: '/manager/customers',
               name: 'Manage Customers',
               icon: <TeamOutlined />,
+            },
+            {
+              path: '/manager/transactions',
+              name: 'Transactions',
+              icon: <TransactionOutlined />,
+            },
+            {
+              path: '/manager/audit-logs',
+              name: 'Audit Log',
+              icon: <AuditOutlined />,
             },
             ...(isSuperAdmin ? [{
               path: '/manager/settings',
@@ -98,5 +114,6 @@ export const ManagerLayout = () => {
         </div>
       </ProLayout>
     </div>
+    </MonitorProvider>
   );
 };

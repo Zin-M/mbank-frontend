@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import { useAppStore } from '../store/useAppStore';
+import { dashboardService, mapLiveTransaction, type LiveTransaction } from '../services/dashboardService';
+
+export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+
+export interface LiveEvent {
+  key: string;
+  kind: 'new' | 'rolledback';
+  tx: LiveTransaction;
+  receivedAt: number;
+}
+
+export interface LiveAlert {
+  key: string;
+  transactionId?: string;
+  type?: string;
+  amount?: string;
+  accountNumber?: string;
+  customerName?: string;
+  reason: string;
+  severity?: string;
+  receivedAt: number;
+}
+
+export interface AccountEvent {
+  key: string;
+  kind: 'frozen' | 'unfrozen';
+  accountId?: string;
+  accountNumber?: string;
+  customerId?: string;
+  customerName?: string;
+  status: string;
+  reason?: string;
+  byManagerId?: string;
+  receivedAt: number;
+}
+
+const MAX_ITEMS = 100;
+
+const asRecord = (value: unknown): Record<string, unknown> | undefined => (
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+);
+
+const str = (record: Record<string, unknown>, key: string): string | undefined =>
+  typeof record[key] === 'string' ? (record[key] as string) : undefined;
+
+/**
+ * Connects to the backend Socket.IO monitoring stream using the current
+ * manager access token and exposes live transaction / alert / account-status
+ * feeds. The stream is branch-scoped server-side and reconnects when the token
+ * changes.
+ */
+export const useMonitorSocket = () => {
+  const accessToken = useAppStore((state) => state.accessToken);
+  const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [alerts, setAlerts] = useState<LiveAlert[]>([]);
+  const [accountEvents, setAccountEvents] = useState<AccountEvent[]>([]);
+  const socketRef = useRef<Socket | null>(null);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setStatus('error');
+      return;
+    }
+
+    setStatus('connecting');
+    let cancelled = false;
+    // Same-origin connection; the Vite dev server proxies /socket.io to the API.
+    const socket = io({ auth: { token: accessToken } });
+    socketRef.current = socket;
+
+    const nextKey = () => {
+      seqRef.current += 1;
+      return `evt-${seqRef.current}`;
+    };
+
+    // Seed the feed with recent history so it isn't empty before the first
+    // live event arrives; historical rows sit below any live ones.
+    dashboardService
+      .getRecentTransactions(10)
+      .then((recent) => {
+        if (cancelled) {
+          return;
+        }
+        const seeded: LiveEvent[] = recent.map((tx) => ({
+          key: nextKey(),
+          kind: 'new',
+          tx,
+          receivedAt: tx.createdAt ? new Date(tx.createdAt).getTime() : Date.now(),
+        }));
+        setEvents((prev) => [...prev, ...seeded].slice(0, MAX_ITEMS));
+      })
+      .catch(() => {
+        /* snapshot load handles surfacing HTTP errors */
+      });
+
+    const pushEvent = (kind: LiveEvent['kind'], payload: unknown) => {
+      const tx = mapLiveTransaction(payload);
+      if (!tx) {
+        return;
+      }
+      // The rollback payload carries no status field.
+      if (kind === 'rolledback' && (tx.status === 'Unknown' || !tx.status)) {
+        tx.status = 'RolledBack';
+      }
+      setEvents((prev) => [{ key: nextKey(), kind, tx, receivedAt: Date.now() }, ...prev].slice(0, MAX_ITEMS));
+    };
+
+    const pushAccountEvent = (kind: AccountEvent['kind'], payload: unknown) => {
+      const record = asRecord(payload);
+      if (!record) {
+        return;
+      }
+      setAccountEvents((prev) => [
+        {
+          key: nextKey(),
+          kind,
+          accountId: str(record, 'accountId'),
+          accountNumber: str(record, 'accountNumber'),
+          customerId: str(record, 'customerId'),
+          customerName: str(record, 'customerName'),
+          status: str(record, 'status') ?? (kind === 'frozen' ? 'Frozen' : 'Active'),
+          reason: str(record, 'reason'),
+          byManagerId: str(record, 'byManagerId'),
+          receivedAt: Date.now(),
+        },
+        ...prev,
+      ].slice(0, MAX_ITEMS));
+    };
+
+    socket.on('connect', () => setStatus('connected'));
+    socket.on('connected', () => setStatus('connected'));
+    socket.on('transaction:new', (payload: unknown) => pushEvent('new', payload));
+    socket.on('transaction:rolledback', (payload: unknown) => pushEvent('rolledback', payload));
+    socket.on('alert:new', (payload: unknown) => {
+      const record = asRecord(payload) ?? {};
+      setAlerts((prev) => [
+        {
+          key: nextKey(),
+          transactionId: str(record, 'transactionId'),
+          type: str(record, 'type'),
+          amount: str(record, 'amount'),
+          accountNumber: str(record, 'accountNumber'),
+          customerName: str(record, 'customerName'),
+          reason: str(record, 'reason') ?? 'High-value transaction',
+          severity: str(record, 'severity'),
+          receivedAt: Date.now(),
+        },
+        ...prev,
+      ].slice(0, MAX_ITEMS));
+    });
+    socket.on('account:frozen', (payload: unknown) => pushAccountEvent('frozen', payload));
+    socket.on('account:unfrozen', (payload: unknown) => pushAccountEvent('unfrozen', payload));
+    socket.on('disconnect', () => setStatus('disconnected'));
+    socket.on('connect_error', () => setStatus('error'));
+
+    return () => {
+      cancelled = true;
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [accessToken]);
+
+  const reconnect = () => {
+    socketRef.current?.connect();
+  };
+
+  return { status, events, alerts, accountEvents, reconnect };
+};

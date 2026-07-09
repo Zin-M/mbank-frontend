@@ -5,8 +5,13 @@ import { AuthLayout } from '../layouts/AuthLayout';
 import { ManagerDashboard } from '../pages/manager/Dashboard';
 import { ManageUsers } from '../pages/manager/ManageUsers';
 import { ManageCustomers } from '../pages/manager/ManageCustomers';
+import { ManageTransactions } from '../pages/manager/ManageTransactions';
+import { AuditLogs } from '../pages/manager/AuditLogs';
 import { SystemSettings } from '../pages/manager/SystemSettings';
 import { CustomerDashboard } from '../pages/customer/Dashboard';
+import { Accounts } from '../pages/customer/Accounts';
+import { Transfers } from '../pages/customer/Transfers';
+import { Transactions } from '../pages/customer/Transactions';
 import { Login } from '../pages/auth/Login';
 import { ManagerLogin } from '../pages/auth/ManagerLogin';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
@@ -94,6 +99,18 @@ const manageCustomersRoute = createRoute({
   component: ManageCustomers,
 });
 
+const manageTransactionsRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/transactions',
+  component: ManageTransactions,
+});
+
+const auditLogsRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/audit-logs',
+  component: AuditLogs,
+});
+
 const systemSettingsRoute = createRoute({
   getParentRoute: () => managerRoute,
   path: '/settings',
@@ -119,12 +136,35 @@ const customerDashboardRoute = createRoute({
   component: CustomerDashboard,
 });
 
+const customerAccountsRoute = createRoute({
+  getParentRoute: () => customerRoute,
+  path: '/accounts',
+  component: Accounts,
+});
+
+const customerTransfersRoute = createRoute({
+  getParentRoute: () => customerRoute,
+  path: '/transfers',
+  component: Transfers,
+});
+
+const customerTransactionsRoute = createRoute({
+  getParentRoute: () => customerRoute,
+  path: '/transactions',
+  component: Transactions,
+});
+
 // Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
   authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute]),
-  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, systemSettingsRoute]),
-  customerRoute.addChildren([customerDashboardRoute]),
+  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, manageTransactionsRoute, auditLogsRoute, systemSettingsRoute]),
+  customerRoute.addChildren([
+    customerDashboardRoute,
+    customerAccountsRoute,
+    customerTransfersRoute,
+    customerTransactionsRoute,
+  ]),
 ]);
 
 // Create the router

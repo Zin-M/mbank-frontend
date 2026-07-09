@@ -16,7 +16,7 @@ function App() {
       locale={enUS}
       theme={{
         token: {
-          colorPrimary: '#1890ff',
+          colorPrimary: '#667eea',
           borderRadius: 6,
         },
       }}

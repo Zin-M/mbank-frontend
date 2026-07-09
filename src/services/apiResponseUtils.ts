@@ -35,6 +35,27 @@ export const pickBoolean = (value: ApiRecord, keys: string[]) => {
   return undefined;
 };
 
+// Values such as balances and amounts often arrive as numeric strings (e.g. "150").
+export const pickNumber = (value: ApiRecord, keys: string[]) => {
+  for (const key of keys) {
+    const field = value[key];
+
+    if (typeof field === 'number' && Number.isFinite(field)) {
+      return field;
+    }
+
+    if (typeof field === 'string' && field.trim() !== '') {
+      const parsed = Number(field);
+
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+  }
+
+  return undefined;
+};
+
 const getPayload = (responseData: unknown): unknown => {
   if (isRecord(responseData) && 'data' in responseData) {
     return responseData.data;
@@ -105,3 +126,40 @@ export const shouldTryNextEndpoint = (error: unknown) => (
   axios.isAxiosError(error)
   && (error.response?.status === 404 || error.response?.status === 405)
 );
+
+// Normalizes API error payloads into a readable message. The backend uses
+// { error: string } for most failures and { error: 'Validation failed',
+// message: '[{"field","message"}]' } for validation errors.
+export const getErrorMessage = (error: unknown, fallback: string) => {
+  const response = (error as { response?: { data?: { error?: unknown; message?: unknown } } }).response;
+
+  if (typeof response?.data?.message === 'string') {
+    try {
+      const details = JSON.parse(response.data.message) as unknown;
+
+      if (Array.isArray(details)) {
+        const messages = details
+          .map((detail) => (
+            typeof detail === 'object' && detail !== null && 'message' in detail
+              ? (detail as { message?: unknown }).message
+              : undefined
+          ))
+          .filter((item): item is string => typeof item === 'string');
+
+        if (messages.length > 0) {
+          return messages.join(', ');
+        }
+      }
+    } catch {
+      return response.data.message;
+    }
+
+    return response.data.message;
+  }
+
+  if (typeof response?.data?.error === 'string') {
+    return response.data.error;
+  }
+
+  return fallback;
+};
