@@ -1,26 +1,68 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
-  Button,
   Card,
-  Descriptions,
   Form,
   InputNumber,
   message,
   Modal,
   Space,
-  Spin,
+  Tag,
   Typography,
 } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { transactionService } from '../../services/transactionService';
 import type { Account } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
-import { AccountStatusTag, formatCurrency } from '../../components/transactionHelpers';
+import { AccountCard } from '../../components/AccountCard';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 type ActionKind = 'deposit' | 'withdraw';
+
+const presetAmounts = [50, 100, 200, 500];
+
+interface ActionTileProps {
+  icon: React.ReactNode;
+  label: string;
+  hint: string;
+  accent: string;
+  onClick: () => void;
+}
+
+const ActionTile: React.FC<ActionTileProps> = ({ icon, label, hint, accent, onClick }) => (
+  <Card
+    hoverable
+    onClick={onClick}
+    styles={{ body: { padding: 18, display: 'flex', alignItems: 'center', gap: 14 } }}
+    style={{ flex: 1, minWidth: 160 }}
+  >
+    <div
+      style={{
+        width: 46,
+        height: 46,
+        borderRadius: 12,
+        background: `${accent}1a`,
+        color: accent,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 20,
+        flexShrink: 0,
+      }}
+    >
+      {icon}
+    </div>
+    <div>
+      <Text strong style={{ display: 'block', fontSize: 15 }}>
+        {label}
+      </Text>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        {hint}
+      </Text>
+    </div>
+  </Card>
+);
 
 export const Accounts: React.FC = () => {
   const [account, setAccount] = useState<Account | undefined>();
@@ -87,35 +129,31 @@ export const Accounts: React.FC = () => {
   };
 
   return (
-    <div>
-      <Title level={2}>My Account</Title>
+    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <Title level={2} style={{ marginBottom: 20 }}>
+        My Account
+      </Title>
 
-      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 24 }} />}
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 20 }} />}
 
-      <Spin spinning={loading}>
-        <Card>
-          <Descriptions bordered column={{ xs: 1, sm: 2 }}>
-            <Descriptions.Item label="Account Number">
-              {account?.accountNumber || '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Status">
-              {account ? <AccountStatusTag status={account.status} /> : '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Available Balance" span={2}>
-              {account ? formatCurrency(account.balance) : '—'}
-            </Descriptions.Item>
-          </Descriptions>
+      <AccountCard account={account} loading={loading} />
 
-          <Space style={{ marginTop: 24 }}>
-            <Button type="primary" icon={<ArrowDownOutlined />} onClick={() => openAction('deposit')}>
-              Deposit
-            </Button>
-            <Button icon={<ArrowUpOutlined />} onClick={() => openAction('withdraw')}>
-              Withdraw
-            </Button>
-          </Space>
-        </Card>
-      </Spin>
+      <div style={{ display: 'flex', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
+        <ActionTile
+          icon={<ArrowDownOutlined />}
+          label="Deposit"
+          hint="Add money to your account"
+          accent="#3f8600"
+          onClick={() => openAction('deposit')}
+        />
+        <ActionTile
+          icon={<ArrowUpOutlined />}
+          label="Withdraw"
+          hint="Take money out"
+          accent="#cf1322"
+          onClick={() => openAction('withdraw')}
+        />
+      </div>
 
       <Modal
         title={action === 'deposit' ? 'Deposit Funds' : 'Withdraw Funds'}
@@ -147,9 +185,23 @@ export const Accounts: React.FC = () => {
               step={10}
               prefix="$"
               placeholder="0.00"
+              size="large"
               autoFocus
             />
           </Form.Item>
+
+          <Space wrap>
+            {presetAmounts.map((amount) => (
+              <Tag.CheckableTag
+                key={amount}
+                checked={false}
+                onChange={() => form.setFieldsValue({ amount })}
+                style={{ border: '1px solid #d9d9d9', padding: '4px 14px', fontSize: 14 }}
+              >
+                ${amount}
+              </Tag.CheckableTag>
+            ))}
+          </Space>
         </Form>
       </Modal>
     </div>

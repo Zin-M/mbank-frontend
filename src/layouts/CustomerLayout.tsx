@@ -40,6 +40,10 @@ export const CustomerLayout: React.FC = () => {
       key: '/customer/transactions',
       label: <Link to="/customer/transactions">Transactions</Link>,
     },
+    {
+      key: '/customer/support',
+      label: <Link to="/customer/support">Support</Link>,
+    },
   ];
 
   return (

@@ -5,13 +5,17 @@ import { AuthLayout } from '../layouts/AuthLayout';
 import { ManagerDashboard } from '../pages/manager/Dashboard';
 import { ManageUsers } from '../pages/manager/ManageUsers';
 import { ManageCustomers } from '../pages/manager/ManageCustomers';
+import { PendingCustomers } from '../pages/manager/PendingCustomers';
 import { ManageTransactions } from '../pages/manager/ManageTransactions';
 import { AuditLogs } from '../pages/manager/AuditLogs';
+import { Reports } from '../pages/manager/Reports';
 import { SystemSettings } from '../pages/manager/SystemSettings';
+import { Support as ManagerSupport } from '../pages/manager/Support';
 import { CustomerDashboard } from '../pages/customer/Dashboard';
 import { Accounts } from '../pages/customer/Accounts';
 import { Transfers } from '../pages/customer/Transfers';
 import { Transactions } from '../pages/customer/Transactions';
+import { Support as CustomerSupport } from '../pages/customer/Support';
 import { Login } from '../pages/auth/Login';
 import { ManagerLogin } from '../pages/auth/ManagerLogin';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
@@ -99,6 +103,12 @@ const manageCustomersRoute = createRoute({
   component: ManageCustomers,
 });
 
+const pendingCustomersRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/customers/pending',
+  component: PendingCustomers,
+});
+
 const manageTransactionsRoute = createRoute({
   getParentRoute: () => managerRoute,
   path: '/transactions',
@@ -109,6 +119,18 @@ const auditLogsRoute = createRoute({
   getParentRoute: () => managerRoute,
   path: '/audit-logs',
   component: AuditLogs,
+});
+
+const reportsRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/reports',
+  component: Reports,
+});
+
+const managerSupportRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/support',
+  component: ManagerSupport,
 });
 
 const systemSettingsRoute = createRoute({
@@ -154,16 +176,23 @@ const customerTransactionsRoute = createRoute({
   component: Transactions,
 });
 
+const customerSupportRoute = createRoute({
+  getParentRoute: () => customerRoute,
+  path: '/support',
+  component: CustomerSupport,
+});
+
 // Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
   authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute]),
-  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, manageTransactionsRoute, auditLogsRoute, systemSettingsRoute]),
+  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, pendingCustomersRoute, manageTransactionsRoute, auditLogsRoute, reportsRoute, managerSupportRoute, systemSettingsRoute]),
   customerRoute.addChildren([
     customerDashboardRoute,
     customerAccountsRoute,
     customerTransfersRoute,
     customerTransactionsRoute,
+    customerSupportRoute,
   ]),
 ]);
 

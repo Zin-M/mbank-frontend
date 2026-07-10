@@ -52,6 +52,14 @@ export type CustomerListParams = {
   isActive?: boolean;
 };
 
+// Realtime payload for `customer:registered`, emitted to managers when a new
+// customer signs up and needs approval.
+export interface CustomerRegisteredEvent {
+  customerId?: string;
+  fullName?: string;
+  email?: string;
+}
+
 type RequestMethod = 'post' | 'patch' | 'delete';
 
 const customerListPaths = ['/manager/customers', '/customers'];
@@ -59,6 +67,16 @@ const customerListPaths = ['/manager/customers', '/customers'];
 const getCustomerPathCandidates = (customerId: string) => [
   `/manager/customers/${customerId}`,
   `/customers/${customerId}`,
+];
+
+const getApprovePathCandidates = (customerId: string) => [
+  `/manager/customers/${customerId}/approve`,
+  `/customers/${customerId}/approve`,
+];
+
+const getRejectPathCandidates = (customerId: string) => [
+  `/manager/customers/${customerId}/reject`,
+  `/customers/${customerId}/reject`,
 ];
 
 const mapCustomer = (item: unknown): Customer | undefined => {
@@ -120,6 +138,21 @@ const mapCustomerDetail = (item: unknown): CustomerDetail | undefined => {
   };
 };
 
+export const mapCustomerRegisteredEvent = (payload: unknown): CustomerRegisteredEvent | undefined => {
+  const record = asRecord(payload);
+  if (!record) {
+    return undefined;
+  }
+
+  const customer = asRecord(record.customer) ?? record;
+
+  return {
+    customerId: pickString(record, ['customerId', 'id']) ?? pickString(customer, ['id', 'customerId', '_id']),
+    fullName: pickString(customer, ['fullName', 'name']),
+    email: pickString(customer, ['email']),
+  };
+};
+
 const getFirstAvailableList = async <T>(
   paths: string[],
   mapItem: (item: unknown) => T | undefined,
@@ -172,6 +205,51 @@ const sendToFirstAvailableEndpoint = async <T>(
 export const customerService = {
   listCustomers(params?: CustomerListParams): Promise<ApiListResult<Customer>> {
     return getFirstAvailableList(customerListPaths, mapCustomer, params);
+  },
+
+  // Pending registrations awaiting manager approval — same list endpoint as
+  // Manage Customers, just filtered to the Pending_Approval status.
+  listPendingCustomers(params?: CustomerListParams): Promise<ApiListResult<Customer>> {
+    return getFirstAvailableList(customerListPaths, mapCustomer, {
+      ...params,
+      status: 'Pending_Approval',
+    });
+  },
+
+  // Approve a pending registration. Try the dedicated action endpoint first,
+  // then fall back to a status update if the backend has no action route.
+  async approveCustomer(customerId: string): Promise<Customer | undefined> {
+    try {
+      return await sendToFirstAvailableEndpoint<Customer>('post', getApprovePathCandidates(customerId));
+    } catch (error) {
+      if (!shouldTryNextEndpoint(error)) {
+        throw error;
+      }
+
+      return sendToFirstAvailableEndpoint<Customer>('patch', getCustomerPathCandidates(customerId), {
+        status: 'Active',
+        isActive: true,
+      });
+    }
+  },
+
+  async rejectCustomer(customerId: string, reason?: string): Promise<Customer | undefined> {
+    try {
+      return await sendToFirstAvailableEndpoint<Customer>(
+        'post',
+        getRejectPathCandidates(customerId),
+        reason ? { reason } : undefined,
+      );
+    } catch (error) {
+      if (!shouldTryNextEndpoint(error)) {
+        throw error;
+      }
+
+      return sendToFirstAvailableEndpoint<Customer>('patch', getCustomerPathCandidates(customerId), {
+        status: 'Rejected',
+        isActive: false,
+      });
+    }
   },
 
   async getCustomer(customerId: string): Promise<CustomerDetail | undefined> {

@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { config } from '../config/env';
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: config.apiBaseUrl,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -31,9 +32,10 @@ api.interceptors.response.use(
       const refreshToken = localStorage.getItem('refreshToken');
       if (refreshToken) {
         try {
-          const { data } = await axios.post('/api/auth/refresh-token', {
-            refreshToken,
-          });
+          const { data } = await axios.post(
+            `${config.apiBaseUrl}/auth/refresh-token`,
+            { refreshToken },
+          );
 
           const newAccessToken = data.data?.accessToken;
           localStorage.setItem('accessToken', newAccessToken);

@@ -23,6 +23,7 @@ import {
   TransactionStatusTag,
   TransactionTypeTag,
 } from '../../components/transactionHelpers';
+import { StatementCard } from '../../components/StatementCard';
 
 const { Title, Text } = Typography;
 
@@ -130,6 +131,8 @@ export const CustomerDashboard: React.FC = () => {
             />
           )}
         </Card>
+
+        <StatementCard />
       </Spin>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { config } from '../config/env';
 import { useAppStore } from '../store/useAppStore';
 import { dashboardService, mapLiveTransaction, type LiveTransaction } from '../services/dashboardService';
 
@@ -69,8 +70,11 @@ export const useMonitorSocket = () => {
 
     setStatus('connecting');
     let cancelled = false;
-    // Same-origin connection; the Vite dev server proxies /socket.io to the API.
-    const socket = io({ auth: { token: accessToken } });
+    // With no socketUrl, connects same-origin so the Vite dev server proxies
+    // /socket.io to the API; set VITE_SOCKET_URL to target a deployed backend.
+    const socket = config.socketUrl
+      ? io(config.socketUrl, { auth: { token: accessToken } })
+      : io({ auth: { token: accessToken } });
     socketRef.current = socket;
 
     const nextKey = () => {

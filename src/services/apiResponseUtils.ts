@@ -73,7 +73,7 @@ const pickList = (payload: unknown): unknown[] => {
     return [];
   }
 
-  const listKeys = ['items', 'rows', 'results', 'records', 'list', 'managers', 'customers', 'branches', 'data'];
+  const listKeys = ['items', 'rows', 'results', 'records', 'list', 'managers', 'customers', 'branches', 'tickets', 'data'];
 
   for (const key of listKeys) {
     const value = payload[key];

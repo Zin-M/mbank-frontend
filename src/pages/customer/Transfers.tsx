@@ -7,16 +7,21 @@ import {
   Input,
   InputNumber,
   message,
-  Spin,
-  Statistic,
+  Space,
+  Tag,
   Typography,
 } from 'antd';
+import { SendOutlined, UserOutlined } from '@ant-design/icons';
 import { transactionService } from '../../services/transactionService';
 import type { Account } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
-import { formatCurrency } from '../../components/transactionHelpers';
+import { AccountCard } from '../../components/AccountCard';
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
+
+const brandGradient = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+
+const presetAmounts = [50, 100, 200, 500];
 
 type TransferForm = {
   toAccountNumber: string;
@@ -66,56 +71,80 @@ export const Transfers: React.FC = () => {
   };
 
   return (
-    <div>
-      <Title level={2}>Transfer Funds</Title>
+    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <Title level={2} style={{ marginBottom: 20 }}>
+        Send Money
+      </Title>
 
-      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 24 }} />}
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 20 }} />}
 
-      <Spin spinning={loading}>
-        <Card style={{ maxWidth: 520 }}>
-          <Statistic
-            title="Available Balance"
-            value={account ? formatCurrency(account.balance) : '—'}
-            style={{ marginBottom: 24 }}
-          />
+      <AccountCard account={account} loading={loading} />
 
-          <Form form={form} layout="vertical" requiredMark={false} onFinish={handleSubmit}>
-            <Form.Item
-              name="toAccountNumber"
-              label="Recipient Account Number"
-              rules={[{ required: true, message: 'Please enter the recipient account number.' }]}
+      <Card style={{ marginTop: 20 }} styles={{ body: { padding: 24 } }}>
+        <Form form={form} layout="vertical" requiredMark={false} onFinish={handleSubmit}>
+          <Form.Item
+            name="toAccountNumber"
+            label="Send to"
+            rules={[{ required: true, message: 'Please enter the recipient account number.' }]}
+          >
+            <Input
+              size="large"
+              prefix={<UserOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
+              placeholder="Recipient account number"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="amount"
+            label="Amount"
+            rules={[
+              { required: true, message: 'Please enter an amount.' },
+              {
+                validator: (_, value) =>
+                  typeof value === 'number' && value > 0
+                    ? Promise.resolve()
+                    : Promise.reject(new Error('Amount must be greater than 0.')),
+              },
+            ]}
+          >
+            <InputNumber
+              style={{ width: '100%' }}
+              size="large"
+              min={0}
+              step={10}
+              prefix="$"
+              placeholder="0.00"
+            />
+          </Form.Item>
+
+          <Space wrap style={{ marginBottom: 20 }}>
+            {presetAmounts.map((amount) => (
+              <Tag.CheckableTag
+                key={amount}
+                checked={false}
+                onChange={() => form.setFieldsValue({ amount })}
+                style={{ border: '1px solid #d9d9d9', padding: '4px 14px', fontSize: 14 }}
+              >
+                ${amount}
+              </Tag.CheckableTag>
+            ))}
+          </Space>
+
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={submitting}
+              block
+              size="large"
+              icon={<SendOutlined />}
+              style={{ background: brandGradient, border: 'none', height: 48, fontWeight: 600 }}
             >
-              <Input placeholder="e.g. 109476410318" />
-            </Form.Item>
-
-            <Form.Item
-              name="amount"
-              label="Amount"
-              rules={[
-                { required: true, message: 'Please enter an amount.' },
-                {
-                  validator: (_, value) =>
-                    typeof value === 'number' && value > 0
-                      ? Promise.resolve()
-                      : Promise.reject(new Error('Amount must be greater than 0.')),
-                },
-              ]}
-            >
-              <InputNumber style={{ width: '100%' }} min={0} step={10} prefix="$" placeholder="0.00" />
-            </Form.Item>
-
-            <Form.Item style={{ marginBottom: 0 }}>
-              <Button type="primary" htmlType="submit" loading={submitting} block>
-                Send Transfer
-              </Button>
-            </Form.Item>
-          </Form>
-
-          <Text type="secondary" style={{ display: 'block', marginTop: 16 }}>
-            Your account number: {account?.accountNumber || '—'}
-          </Text>
-        </Card>
-      </Spin>
+              Send Transfer
+            </Button>
+          </Form.Item>
+        </Form>
+      </Card>
     </div>
   );
 };
