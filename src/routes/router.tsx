@@ -4,9 +4,12 @@ import { CustomerLayout } from '../layouts/CustomerLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { ManagerDashboard } from '../pages/manager/Dashboard';
 import { ManageUsers } from '../pages/manager/ManageUsers';
+import { ManageBranches } from '../pages/manager/ManageBranches';
+import { AccountTiers } from '../pages/manager/AccountTiers';
 import { ManageCustomers } from '../pages/manager/ManageCustomers';
 import { PendingCustomers } from '../pages/manager/PendingCustomers';
 import { ManageTransactions } from '../pages/manager/ManageTransactions';
+import { SecurityAlerts } from '../pages/manager/SecurityAlerts';
 import { AuditLogs } from '../pages/manager/AuditLogs';
 import { Reports } from '../pages/manager/Reports';
 import { SystemSettings } from '../pages/manager/SystemSettings';
@@ -97,6 +100,18 @@ const manageUsersRoute = createRoute({
   component: ManageUsers,
 });
 
+const manageBranchesRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/branches',
+  component: ManageBranches,
+});
+
+const accountTiersRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/account-tiers',
+  component: AccountTiers,
+});
+
 const manageCustomersRoute = createRoute({
   getParentRoute: () => managerRoute,
   path: '/customers',
@@ -113,6 +128,12 @@ const manageTransactionsRoute = createRoute({
   getParentRoute: () => managerRoute,
   path: '/transactions',
   component: ManageTransactions,
+});
+
+const securityAlertsRoute = createRoute({
+  getParentRoute: () => managerRoute,
+  path: '/alerts',
+  component: SecurityAlerts,
 });
 
 const auditLogsRoute = createRoute({
@@ -186,7 +207,7 @@ const customerSupportRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute]),
-  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageCustomersRoute, pendingCustomersRoute, manageTransactionsRoute, auditLogsRoute, reportsRoute, managerSupportRoute, systemSettingsRoute]),
+  managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageBranchesRoute, accountTiersRoute, manageCustomersRoute, pendingCustomersRoute, manageTransactionsRoute, securityAlertsRoute, auditLogsRoute, reportsRoute, managerSupportRoute, systemSettingsRoute]),
   customerRoute.addChildren([
     customerDashboardRoute,
     customerAccountsRoute,

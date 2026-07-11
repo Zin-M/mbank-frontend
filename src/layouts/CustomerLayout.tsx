@@ -4,6 +4,9 @@ import { Layout, Menu, theme, Button, Dropdown, Grid, Drawer } from 'antd';
 import { Outlet, Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
 import { useAppStore } from '../store/useAppStore';
+import { NotificationBell } from '../components/NotificationBell';
+import { customerNotificationService } from '../services/notificationService';
+import { useNotificationSignal } from '../hooks/useNotificationSignal';
 
 const { Header, Content, Footer } = Layout;
 
@@ -14,6 +17,7 @@ export const CustomerLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { clearAuth, customerInfo } = useAppStore();
+  const notificationSignal = useNotificationSignal();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -87,6 +91,13 @@ export const CustomerLayout: React.FC = () => {
           />
         )}
         {isMobile && <div style={{ flex: 1 }} />}
+        <span style={{ display: 'flex', alignItems: 'center', marginRight: 12 }}>
+          <NotificationBell
+            service={customerNotificationService}
+            signal={notificationSignal}
+            iconColor="#fff"
+          />
+        </span>
         <Dropdown
           menu={{
             items: [

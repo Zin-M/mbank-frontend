@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import { config } from '../config/env';
 import { useAppStore } from '../store/useAppStore';
 import { dashboardService, mapLiveTransaction, type LiveTransaction } from '../services/dashboardService';
+import { mapAlertResolvedEvent, type AlertResolvedEvent } from '../services/alertService';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -15,6 +16,7 @@ export interface LiveEvent {
 
 export interface LiveAlert {
   key: string;
+  alertId?: string;
   transactionId?: string;
   type?: string;
   amount?: string;
@@ -40,6 +42,20 @@ export interface AccountEvent {
 
 const MAX_ITEMS = 100;
 
+// Every server event that also lands in the persistent notification inbox.
+// A tick of this set bumps `eventSignal` so the notification bell refetches.
+const NOTIFICATION_EVENTS = new Set([
+  'transaction:new',
+  'transaction:rolledback',
+  'alert:new',
+  'alert:resolved',
+  'account:frozen',
+  'account:unfrozen',
+  'customer:registered',
+  'support:ticket:new',
+  'support:message:new',
+]);
+
 const asRecord = (value: unknown): Record<string, unknown> | undefined => (
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
 );
@@ -58,7 +74,10 @@ export const useMonitorSocket = () => {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [alerts, setAlerts] = useState<LiveAlert[]>([]);
+  const [resolvedAlerts, setResolvedAlerts] = useState<AlertResolvedEvent[]>([]);
   const [accountEvents, setAccountEvents] = useState<AccountEvent[]>([]);
+  // Increments on any inbox-backed event; the notification bell watches it.
+  const [eventSignal, setEventSignal] = useState(0);
   const socketRef = useRef<Socket | null>(null);
   const seqRef = useRef(0);
 
@@ -145,6 +164,7 @@ export const useMonitorSocket = () => {
       setAlerts((prev) => [
         {
           key: nextKey(),
+          alertId: str(record, 'alertId'),
           transactionId: str(record, 'transactionId'),
           type: str(record, 'type'),
           amount: str(record, 'amount'),
@@ -157,10 +177,26 @@ export const useMonitorSocket = () => {
         ...prev,
       ].slice(0, MAX_ITEMS));
     });
+    socket.on('alert:resolved', (payload: unknown) => {
+      const event = mapAlertResolvedEvent(payload);
+      if (!event) {
+        return;
+      }
+      setResolvedAlerts((prev) => [event, ...prev].slice(0, MAX_ITEMS));
+      // Drop the resolved alert from the live (unresolved) bell feed.
+      setAlerts((prev) => prev.filter((alert) => alert.alertId !== event.alertId));
+    });
     socket.on('account:frozen', (payload: unknown) => pushAccountEvent('frozen', payload));
     socket.on('account:unfrozen', (payload: unknown) => pushAccountEvent('unfrozen', payload));
     socket.on('disconnect', () => setStatus('disconnected'));
     socket.on('connect_error', () => setStatus('error'));
+    // Bump the notification signal on any inbox-backed event (covers types the
+    // typed handlers above don't track, e.g. customer:registered / support:*).
+    socket.onAny((event: string) => {
+      if (NOTIFICATION_EVENTS.has(event)) {
+        setEventSignal((n) => n + 1);
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -174,5 +210,5 @@ export const useMonitorSocket = () => {
     socketRef.current?.connect();
   };
 
-  return { status, events, alerts, accountEvents, reconnect };
+  return { status, events, alerts, resolvedAlerts, accountEvents, eventSignal, reconnect };
 };

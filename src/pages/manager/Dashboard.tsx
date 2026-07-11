@@ -14,9 +14,21 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import {
+  ReloadOutlined,
+  TeamOutlined,
+  WalletOutlined,
+  TransactionOutlined,
+  BarChartOutlined,
+} from '@ant-design/icons';
+import { lazy, Suspense } from 'react';
 import { dashboardService } from '../../services/dashboardService';
 import type { DashboardStats, SystemHealth } from '../../services/dashboardService';
+
+// Lazy: @ant-design/plots (G2) is ~1.5MB minified — keep it out of the main chunk.
+const DashboardCharts = lazy(() =>
+  import('../../components/DashboardCharts').then((m) => ({ default: m.DashboardCharts })),
+);
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { useMonitor } from '../../hooks/MonitorContext';
 import type { ConnectionStatus } from '../../hooks/useMonitorSocket';
@@ -52,55 +64,124 @@ const statusBadge: Record<ConnectionStatus, { status: 'success' | 'processing' |
   error: { status: 'error', text: 'Connection error' },
 };
 
-// Renders a free-form stats object: scalars become Statistic tiles, nested
-// objects become a small labelled breakdown card. Robust to unknown shapes.
+// Non-metric keys that shouldn't render as their own card.
+const HIDDEN_STAT_KEYS = new Set(['scope']);
+
+const isMoneyKey = (key: string): boolean => /volume|amount|balance/i.test(key);
+
+const accentFor = (key: string): string => {
+  const k = key.toLowerCase();
+  if (k.includes('customer')) return '#667eea';
+  if (k.includes('account')) return '#13c2c2';
+  if (k.includes('transaction')) return '#722ed1';
+  return '#667eea';
+};
+
+const iconFor = (key: string): React.ReactNode => {
+  const k = key.toLowerCase();
+  if (k.includes('customer')) return <TeamOutlined />;
+  if (k.includes('account')) return <WalletOutlined />;
+  if (k.includes('transaction')) return <TransactionOutlined />;
+  return <BarChartOutlined />;
+};
+
+const formatStatValue = (key: string, value: unknown): string =>
+  isMoneyKey(key) && (typeof value === 'number' || typeof value === 'string')
+    ? formatCurrency(value)
+    : String(value);
+
+// A single stat card: icon + title, a hero "total", then a labelled breakdown
+// of the remaining scalars and any non-empty nested groups (e.g. By Status).
+const StatCard: React.FC<{ statKey: string; value: Record<string, unknown> }> = ({ statKey, value }) => {
+  const accent = accentFor(statKey);
+  const entries = Object.entries(value);
+  const total = entries.find(([k]) => k.toLowerCase() === 'total')?.[1];
+  const scalarRows = entries.filter(([k, v]) => k.toLowerCase() !== 'total' && !isPlainObject(v));
+  const nestedGroups = entries.filter(
+    ([, v]) => isPlainObject(v) && Object.keys(v).length > 0,
+  ) as [string, Record<string, unknown>][];
+  const hasBreakdown = scalarRows.length > 0 || nestedGroups.length > 0;
+
+  return (
+    <Card styles={{ body: { padding: 20 } }} style={{ height: '100%', borderRadius: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 10,
+            background: `${accent}1a`,
+            color: accent,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 20,
+            flexShrink: 0,
+          }}
+        >
+          {iconFor(statKey)}
+        </div>
+        <Text strong style={{ fontSize: 15 }}>{prettifyKey(statKey)}</Text>
+      </div>
+
+      {total !== undefined && (
+        <div style={{ marginBottom: hasBreakdown ? 16 : 0 }}>
+          <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.1 }}>
+            {formatStatValue('total', total)}
+          </div>
+          <Text type="secondary" style={{ fontSize: 12 }}>Total</Text>
+        </div>
+      )}
+
+      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+        {scalarRows.map(([k, v]) => (
+          <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text type="secondary">{prettifyKey(k)}</Text>
+            <Text strong>{formatStatValue(k, v)}</Text>
+          </div>
+        ))}
+        {nestedGroups.map(([k, v]) => (
+          <div key={k}>
+            <Text type="secondary" style={{ fontSize: 12 }}>{prettifyKey(k)}</Text>
+            <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {Object.entries(v).map(([sk, sv]) => (
+                <Tag key={sk} style={{ margin: 0 }}>
+                  {prettifyKey(sk)}: <Text strong>{String(sv)}</Text>
+                </Tag>
+              ))}
+            </div>
+          </div>
+        ))}
+      </Space>
+    </Card>
+  );
+};
+
+// Renders a free-form stats object, skipping non-metric keys. Nested objects
+// become rich stat cards; any leftover scalars fall back to compact tiles.
 const StatsGrid: React.FC<{ stats: DashboardStats }> = ({ stats }) => {
-  const entries = Object.entries(stats);
-  if (entries.length === 0) {
+  const entries = Object.entries(stats).filter(([key]) => !HIDDEN_STAT_KEYS.has(key.toLowerCase()));
+  const cards = entries.filter(([, v]) => isPlainObject(v));
+  const scalars = entries.filter(([, v]) => !isPlainObject(v));
+
+  if (cards.length === 0 && scalars.length === 0) {
     return <Empty description="No statistics available" />;
   }
 
   return (
-    <Row gutter={[16, 16]}>
-      {entries.map(([key, value]) => {
-        if (isPlainObject(value)) {
-          return (
-            <Col xs={24} sm={12} lg={8} key={key}>
-              <Card size="small" title={prettifyKey(key)}>
-                <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                  {Object.entries(value).map(([subKey, subValue]) =>
-                    isPlainObject(subValue) ? (
-                      <div key={subKey}>
-                        <Text type="secondary">{prettifyKey(subKey)}</Text>
-                        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                          {Object.entries(subValue).map(([k, v]) => (
-                            <Tag key={k} style={{ margin: 0 }}>
-                              {prettifyKey(k)}: <Text strong>{String(v)}</Text>
-                            </Tag>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div key={subKey} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Text type="secondary">{prettifyKey(subKey)}</Text>
-                        <Text strong>{String(subValue)}</Text>
-                      </div>
-                    ),
-                  )}
-                </Space>
-              </Card>
-            </Col>
-          );
-        }
-
-        return (
-          <Col xs={12} sm={8} lg={6} key={key}>
-            <Card size="small">
-              <Statistic title={prettifyKey(key)} value={value as number | string} />
-            </Card>
-          </Col>
-        );
-      })}
+    <Row gutter={[16, 16]} align="stretch">
+      {scalars.map(([key, value]) => (
+        <Col xs={12} sm={8} lg={6} key={key}>
+          <Card size="small" style={{ height: '100%', borderRadius: 12 }}>
+            <Statistic title={prettifyKey(key)} value={value as number | string} />
+          </Card>
+        </Col>
+      ))}
+      {cards.map(([key, value]) => (
+        <Col xs={24} sm={12} lg={8} key={key}>
+          <StatCard statKey={key} value={value as Record<string, unknown>} />
+        </Col>
+      ))}
     </Row>
   );
 };
@@ -200,7 +281,13 @@ export const ManagerDashboard: React.FC = () => {
         <div style={{ marginTop: 24 }}>
           <StatsGrid stats={stats} />
         </div>
+      </Spin>
 
+      <Suspense fallback={<Spin style={{ display: 'block', marginTop: 24 }} />}>
+        <DashboardCharts />
+      </Suspense>
+
+      <Spin spinning={loading}>
         <Card title="System Health" style={{ marginTop: 24 }}>
           <HealthPanel health={health} />
         </Card>

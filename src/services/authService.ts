@@ -14,6 +14,7 @@ export interface RegisterInput {
   fullName: string;
   email: string;
   password: string;
+  branchId: string;
 }
 
 export interface LoginInput {

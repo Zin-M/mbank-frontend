@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Form, Input, InputNumber, message, Skeleton, Switch, Typography } from 'antd';
+import type { InputNumberProps } from 'antd';
 import { ReloadOutlined, SaveOutlined } from '@ant-design/icons';
 import { systemSettingsService } from '../../services/systemSettingsService';
 import type { SettingValue, SystemSettings as SystemSettingsValue } from '../../services/systemSettingsService';
@@ -72,13 +73,49 @@ const normalizeSubmittedSettings = (
   }, {})
 );
 
-const renderSettingInput = (value: SettingValue) => {
+// Currency amounts: $ prefix, non-negative, thousands separators.
+const currencyNumberProps: InputNumberProps = {
+  min: 0,
+  prefix: '$',
+  style: { width: '100%' },
+  formatter: (value) =>
+    value === undefined || value === null ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+  parser: (value) => (value ? Number(value.replace(/[$,\s]/g, '')) : 0),
+};
+
+interface SettingFieldMeta {
+  // Inline description shown under the field.
+  help?: string;
+  numberProps?: InputNumberProps;
+}
+
+// Per-key hints for known settings; unknown keys fall back to generic inputs.
+const settingFieldMeta: Record<string, SettingFieldMeta> = {
+  highValueAlertThreshold: {
+    help: 'Transactions at or above this amount raise a High-Value Transaction security alert.',
+    numberProps: currencyNumberProps,
+  },
+  defaultDailyAmountLimit: {
+    help: 'Maximum total amount a customer can transact per day.',
+    numberProps: currencyNumberProps,
+  },
+  maxAmountPerTransaction: {
+    help: 'Maximum amount allowed in a single transaction.',
+    numberProps: currencyNumberProps,
+  },
+  defaultDailyCountLimit: {
+    help: 'Maximum number of transactions a customer can make per day.',
+    numberProps: { min: 1, precision: 0, style: { width: '100%' } },
+  },
+};
+
+const renderSettingInput = (key: string, value: SettingValue) => {
   if (typeof value === 'boolean') {
     return <Switch />;
   }
 
   if (typeof value === 'number') {
-    return <InputNumber style={{ width: '100%' }} />;
+    return <InputNumber style={{ width: '100%' }} {...(settingFieldMeta[key]?.numberProps ?? {})} />;
   }
 
   return <Input />;
@@ -183,8 +220,9 @@ export const SystemSettings: React.FC = () => {
                   name={key}
                   label={formatLabel(key)}
                   valuePropName={typeof value === 'boolean' ? 'checked' : 'value'}
+                  extra={settingFieldMeta[key]?.help}
                 >
-                  {renderSettingInput(value)}
+                  {renderSettingInput(key, value)}
                 </Form.Item>
               ))}
 

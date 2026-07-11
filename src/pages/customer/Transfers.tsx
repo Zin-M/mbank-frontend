@@ -13,9 +13,10 @@ import {
 } from 'antd';
 import { SendOutlined, UserOutlined } from '@ant-design/icons';
 import { transactionService } from '../../services/transactionService';
-import type { Account } from '../../services/transactionService';
+import type { Account, TransactionResult } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { AccountCard } from '../../components/AccountCard';
+import { TransactionReceipt } from '../../components/TransactionReceipt';
 
 const { Title } = Typography;
 
@@ -33,6 +34,7 @@ export const Transfers: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<TransactionResult | undefined>();
   const [form] = Form.useForm<TransferForm>();
 
   const loadAccount = useCallback(async () => {
@@ -54,12 +56,17 @@ export const Transfers: React.FC = () => {
 
   const handleSubmit = async (values: TransferForm) => {
     setSubmitting(true);
+    setReceipt(undefined);
     const hide = message.loading('Sending transfer…', 0);
 
     try {
-      await transactionService.transfer(values.toAccountNumber.trim(), values.amount);
+      const result = await transactionService.transfer(
+        values.toAccountNumber.trim(),
+        values.amount,
+      );
       hide();
-      message.success('Transfer successful.');
+      message.success(result.replayed ? 'Transfer already processed.' : 'Transfer successful.');
+      setReceipt(result);
       form.resetFields();
       await loadAccount();
     } catch (err) {
@@ -145,6 +152,8 @@ export const Transfers: React.FC = () => {
           </Form.Item>
         </Form>
       </Card>
+
+      {receipt && <TransactionReceipt result={receipt} fallbackType="Transfer" />}
     </div>
   );
 };

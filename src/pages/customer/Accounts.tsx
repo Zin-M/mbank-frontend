@@ -12,9 +12,10 @@ import {
 } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { transactionService } from '../../services/transactionService';
-import type { Account } from '../../services/transactionService';
+import type { Account, TransactionResult } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { AccountCard } from '../../components/AccountCard';
+import { TransactionReceipt } from '../../components/TransactionReceipt';
 
 const { Title, Text } = Typography;
 
@@ -70,6 +71,8 @@ export const Accounts: React.FC = () => {
   const [error, setError] = useState<string | undefined>();
   const [action, setAction] = useState<ActionKind | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<TransactionResult | undefined>();
+  const [receiptKind, setReceiptKind] = useState<ActionKind | undefined>();
   const [form] = Form.useForm<{ amount: number }>();
 
   const loadAccount = useCallback(async () => {
@@ -107,17 +110,20 @@ export const Accounts: React.FC = () => {
     }
 
     setSubmitting(true);
+    setReceipt(undefined);
     const hide = message.loading(action === 'deposit' ? 'Depositing…' : 'Withdrawing…', 0);
 
     try {
-      if (action === 'deposit') {
-        await transactionService.deposit(values.amount);
-      } else {
-        await transactionService.withdraw(values.amount);
-      }
+      const result =
+        action === 'deposit'
+          ? await transactionService.deposit(values.amount)
+          : await transactionService.withdraw(values.amount);
 
       hide();
-      message.success(action === 'deposit' ? 'Deposit successful.' : 'Withdrawal successful.');
+      const label = action === 'deposit' ? 'Deposit' : 'Withdrawal';
+      message.success(result.replayed ? `${label} already processed.` : `${label} successful.`);
+      setReceipt(result);
+      setReceiptKind(action);
       setAction(undefined);
       await loadAccount();
     } catch (err) {
@@ -154,6 +160,13 @@ export const Accounts: React.FC = () => {
           onClick={() => openAction('withdraw')}
         />
       </div>
+
+      {receipt && (
+        <TransactionReceipt
+          result={receipt}
+          fallbackType={receiptKind === 'deposit' ? 'Deposit' : 'Withdrawal'}
+        />
+      )}
 
       <Modal
         title={action === 'deposit' ? 'Deposit Funds' : 'Withdraw Funds'}

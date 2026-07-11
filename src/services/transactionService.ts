@@ -1,6 +1,6 @@
 import api from './api';
-import type { ApiResponse } from './authService';
 import {
+  ApiError,
   normalizeItemResponse,
   normalizeListResponse,
   pickNumber,
@@ -32,6 +32,15 @@ export type TransactionListParams = {
   type?: TransactionType;
   status?: TransactionStatus;
 };
+
+// Result of a deposit/withdraw/transfer submission. `replayed` is true when the
+// backend returned the original result of a previously processed request
+// (idempotent replay, HTTP 200 rather than 201).
+export interface TransactionResult {
+  transaction?: Transaction;
+  balance?: number;
+  replayed: boolean;
+}
 
 const mapAccount = (item: unknown): Account | undefined => {
   if (typeof item !== 'object' || item === null) {
@@ -74,6 +83,43 @@ const mapTransaction = (item: unknown): Transaction | undefined => {
   };
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+// Some failures (e.g. insufficient funds) come back with a 2xx status and a
+// `{ success: false, error }` body, so axios doesn't reject. Surface those as
+// errors instead of parsing them into an empty success receipt.
+const assertSuccessful = (data: unknown) => {
+  if (isRecord(data) && data.success === false) {
+    const messageText =
+      (typeof data.error === 'string' && data.error) ||
+      (typeof data.message === 'string' && data.message) ||
+      'Transaction failed, please try again.';
+    throw new ApiError(messageText);
+  }
+};
+
+// The mutation endpoints don't have a documented response schema, so parse
+// defensively: the transaction may sit at the payload root or under a
+// `transaction` key, and any updated balance under the root or an `account` key.
+const parseTransactionResult = (data: unknown, replayed: boolean): TransactionResult => {
+  assertSuccessful(data);
+
+  const payload = isRecord(data) && 'data' in data ? data.data : data;
+
+  const nestedTransaction =
+    isRecord(payload) && isRecord(payload.transaction) ? payload.transaction : undefined;
+  const transaction = mapTransaction(nestedTransaction ?? payload);
+
+  const balanceSource =
+    isRecord(payload) && isRecord(payload.account) ? payload.account : payload;
+  const balance = isRecord(balanceSource)
+    ? pickNumber(balanceSource, ['balance', 'newBalance', 'availableBalance'])
+    : undefined;
+
+  return { transaction, balance, replayed };
+};
+
 // Deposit/withdraw/transfer require a unique Idempotency-Key header so the
 // backend can safely dedupe retries of the same submission.
 const withIdempotencyKey = () => ({
@@ -96,19 +142,30 @@ export const transactionService = {
     return normalizeItemResponse(response.data, mapTransaction);
   },
 
-  deposit(amount: number) {
-    return api.post<ApiResponse<unknown>>('/transactions/deposit', { amount }, withIdempotencyKey());
+  async deposit(amount: number): Promise<TransactionResult> {
+    const response = await api.post<unknown>(
+      '/transactions/deposit',
+      { amount },
+      withIdempotencyKey(),
+    );
+    return parseTransactionResult(response.data, response.status === 200);
   },
 
-  withdraw(amount: number) {
-    return api.post<ApiResponse<unknown>>('/transactions/withdraw', { amount }, withIdempotencyKey());
+  async withdraw(amount: number): Promise<TransactionResult> {
+    const response = await api.post<unknown>(
+      '/transactions/withdraw',
+      { amount },
+      withIdempotencyKey(),
+    );
+    return parseTransactionResult(response.data, response.status === 200);
   },
 
-  transfer(toAccountNumber: string, amount: number) {
-    return api.post<ApiResponse<unknown>>(
+  async transfer(toAccountNumber: string, amount: number): Promise<TransactionResult> {
+    const response = await api.post<unknown>(
       '/transactions/transfer',
       { toAccountNumber, amount },
       withIdempotencyKey(),
     );
+    return parseTransactionResult(response.data, response.status === 200);
   },
 };

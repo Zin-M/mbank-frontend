@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { Alert, Button, Form, Input, Tabs, Typography, message } from 'antd';
+import { useEffect, useState } from 'react';
+import { Alert, Button, Form, Input, Select, Tabs, Typography, message } from 'antd';
 import {
   UserOutlined,
   LockOutlined,
   MailOutlined,
+  BankOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../../store/useAppStore';
 import { authService } from '../../services/authService';
+import { branchService } from '../../services/branchService';
+import type { Branch } from '../../services/branchService';
 import type { AxiosError } from 'axios';
 
 const { Title } = Typography;
@@ -22,6 +25,7 @@ type RegisterFormValues = {
   email: string;
   password: string;
   confirmPassword: string;
+  branchId: string;
 };
 
 export const Login: React.FC = () => {
@@ -32,8 +36,18 @@ export const Login: React.FC = () => {
   const [registerLoading, setRegisterLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [loginForm] = Form.useForm<LoginFormValues>();
   const [registerForm] = Form.useForm<RegisterFormValues>();
+
+  useEffect(() => {
+    branchService
+      .getPublicBranches()
+      .then(setBranches)
+      .catch(() => {
+        /* the branch dropdown just stays empty if this fails */
+      });
+  }, []);
 
   const handleLogin = async (values: LoginFormValues) => {
     setLoginLoading(true);
@@ -72,6 +86,7 @@ export const Login: React.FC = () => {
         fullName: values.fullName,
         email: values.email,
         password: values.password,
+        branchId: values.branchId,
       });
       message.success('OTP sent to your email!');
       navigate({
@@ -220,6 +235,20 @@ export const Login: React.FC = () => {
                   <Input
                     prefix={<MailOutlined style={{ color: '#bfbfbf' }} />}
                     placeholder="Email address"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="branchId"
+                  rules={[{ required: true, message: 'Please select your branch' }]}
+                >
+                  <Select
+                    placeholder="Select your branch"
+                    prefix={<BankOutlined style={{ color: '#bfbfbf' }} />}
+                    showSearch
+                    optionFilterProp="label"
+                    notFoundContent={branches.length === 0 ? 'Loading branches…' : 'No branches found'}
+                    options={branches.map((branch) => ({ label: branch.name, value: branch.id }))}
                   />
                 </Form.Item>
 

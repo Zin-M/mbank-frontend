@@ -5,6 +5,16 @@ export type ApiListResult<T> = {
   total: number;
 };
 
+// Thrown when a request completes with a 2xx status but the body signals a
+// business failure via `{ success: false, error }`. Carries the readable
+// message so getErrorMessage can surface it like an axios error.
+export class ApiError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 type ApiRecord = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is ApiRecord => (
@@ -131,6 +141,11 @@ export const shouldTryNextEndpoint = (error: unknown) => (
 // { error: string } for most failures and { error: 'Validation failed',
 // message: '[{"field","message"}]' } for validation errors.
 export const getErrorMessage = (error: unknown, fallback: string) => {
+  // Business failures surfaced from a 2xx body carry their own message.
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+
   const response = (error as { response?: { data?: { error?: unknown; message?: unknown } } }).response;
 
   if (typeof response?.data?.message === 'string') {

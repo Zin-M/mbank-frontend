@@ -9,6 +9,9 @@ import {
   CustomerServiceOutlined,
   UserAddOutlined,
   FileTextOutlined,
+  ApartmentOutlined,
+  SafetyOutlined,
+  CrownOutlined,
 } from '@ant-design/icons';
 import { ProLayout } from '@ant-design/pro-components';
 import { Outlet, useLocation, useNavigate, Link } from '@tanstack/react-router';
@@ -60,6 +63,16 @@ export const ManagerLayout = () => {
               icon: <UserOutlined />,
             },
             {
+              path: '/manager/branches',
+              name: 'Manage Branches',
+              icon: <ApartmentOutlined />,
+            },
+            {
+              path: '/manager/account-tiers',
+              name: 'Account Tiers',
+              icon: <CrownOutlined />,
+            },
+            {
               path: '/manager/customers',
               name: 'Manage Customers',
               icon: <TeamOutlined />,
@@ -73,6 +86,11 @@ export const ManagerLayout = () => {
               path: '/manager/transactions',
               name: 'Transactions',
               icon: <TransactionOutlined />,
+            },
+            {
+              path: '/manager/alerts',
+              name: 'Security Alerts',
+              icon: <SafetyOutlined />,
             },
             {
               path: '/manager/audit-logs',

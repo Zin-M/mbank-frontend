@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Button,
   Descriptions,
@@ -13,22 +13,26 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
+import { CrownOutlined, DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   ModalForm,
   ProFormSelect,
   ProFormSwitch,
   ProFormText,
+  ProFormTextArea,
   ProTable,
 } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { customerService } from '../../services/customerService';
 import type {
+  ChangeCustomerTierInput,
   CreateCustomerInput,
   Customer,
   CustomerDetail,
   UpdateCustomerInput,
 } from '../../services/customerService';
+import { accountTierService } from '../../services/accountTierService';
+import type { AccountTier } from '../../services/accountTierService';
 import { managerTransactionService } from '../../services/managerTransactionService';
 import type { ManagerTransaction } from '../../services/managerTransactionService';
 import {
@@ -119,6 +123,42 @@ export const ManageCustomers: React.FC = () => {
   const [detail, setDetail] = useState<CustomerDetail>();
   const [detailTxns, setDetailTxns] = useState<ManagerTransaction[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [tiers, setTiers] = useState<AccountTier[]>([]);
+  const [tierRow, setTierRow] = useState<Customer>();
+
+  useEffect(() => {
+    accountTierService
+      .getTiers()
+      .then(setTiers)
+      .catch(() => {
+        /* the tier dropdown just stays empty if this fails */
+      });
+  }, []);
+
+  const tierOptions = tiers.map((tier) => ({ label: tier.name, value: tier.id }));
+
+  const handleChangeTier = async (fields: ChangeCustomerTierInput) => {
+    if (!tierRow?.id) {
+      return false;
+    }
+
+    const hide = message.loading('Updating tier...');
+    try {
+      await customerService.changeCustomerTier(tierRow.id, {
+        tierId: fields.tierId,
+        reason: fields.reason?.trim() || undefined,
+      });
+      hide();
+      message.success('Customer tier updated successfully');
+      setTierRow(undefined);
+      actionRef.current?.reload();
+      return true;
+    } catch (error) {
+      hide();
+      message.error(getErrorMessage(error, 'Updating tier failed, please try again.'));
+      return false;
+    }
+  };
 
   const openView = async (record: Customer) => {
     setViewRow(record);
@@ -206,6 +246,33 @@ export const ManageCustomers: React.FC = () => {
       dataIndex: 'email',
     },
     {
+      title: 'Account No.',
+      dataIndex: 'accountNumber',
+      search: false,
+      copyable: true,
+      render: (_, record) => record.accountNumber || '—',
+    },
+    {
+      title: 'Balance',
+      dataIndex: 'balance',
+      search: false,
+      align: 'right',
+      render: (_, record) =>
+        record.balance !== undefined ? formatCurrency(record.balance) : '—',
+    },
+    {
+      title: 'Branch',
+      dataIndex: 'branchName',
+      search: false,
+      render: (_, record) => record.branchName || '—',
+    },
+    {
+      title: 'Tier',
+      dataIndex: 'tierName',
+      search: false,
+      render: (_, record) => (record.tierName ? <Tag color="blue">{record.tierName}</Tag> : '—'),
+    },
+    {
       title: 'Status',
       dataIndex: 'status',
       valueType: 'select',
@@ -247,6 +314,19 @@ export const ManageCustomers: React.FC = () => {
       search: false,
     },
     {
+      // Search-only: filters by registration date range (registeredFrom/To).
+      title: 'Registered',
+      dataIndex: 'registeredRange',
+      valueType: 'dateRange',
+      hideInTable: true,
+      search: {
+        transform: (value) => ({
+          registeredFrom: Array.isArray(value) ? value[0] : undefined,
+          registeredTo: Array.isArray(value) ? value[1] : undefined,
+        }),
+      },
+    },
+    {
       title: 'Actions',
       dataIndex: 'option',
       valueType: 'option',
@@ -264,6 +344,9 @@ export const ManageCustomers: React.FC = () => {
             }}
           >
             Edit
+          </Button>
+          <Button type="link" icon={<CrownOutlined />} onClick={() => setTierRow(record)}>
+            Tier
           </Button>
           <Popconfirm
             title="Are you sure you want to delete this customer?"
@@ -286,6 +369,7 @@ export const ManageCustomers: React.FC = () => {
         headerTitle="Customer Accounts"
         actionRef={actionRef}
         rowKey="id"
+        scroll={{ x: 'max-content' }}
         search={{
           labelWidth: 120,
           searchText: 'Search',
@@ -314,6 +398,8 @@ export const ManageCustomers: React.FC = () => {
             email: params.email ? String(params.email) : undefined,
             status: params.status ? String(params.status) : undefined,
             isActive,
+            registeredFrom: params.registeredFrom ? String(params.registeredFrom) : undefined,
+            registeredTo: params.registeredTo ? String(params.registeredTo) : undefined,
           });
 
           return {
@@ -423,6 +509,32 @@ export const ManageCustomers: React.FC = () => {
         <ProFormSwitch
           name="isActive"
           label="Active Status"
+        />
+      </ModalForm>
+
+      <ModalForm<ChangeCustomerTierInput>
+        title={`Change Tier${tierRow ? ` — ${tierRow.fullName}` : ''}`}
+        open={tierRow !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setTierRow(undefined);
+        }}
+        onFinish={handleChangeTier}
+        modalProps={{ destroyOnClose: true, maskClosable: false, okText: 'Update Tier', cancelText: 'Cancel' }}
+        submitter={{ searchConfig: { submitText: 'Update Tier', resetText: 'Cancel' } }}
+      >
+        <ProFormSelect
+          name="tierId"
+          label="Account Tier"
+          options={tierOptions}
+          rules={[{ required: true, message: 'Please select a tier.' }]}
+          placeholder={tiers.length === 0 ? 'No tiers available' : 'Select a tier'}
+          extra="Manually overrides the customer's tier, bypassing automatic qualification."
+        />
+        <ProFormTextArea
+          name="reason"
+          label="Reason"
+          placeholder="Optional note for the audit trail (max 500 characters)"
+          fieldProps={{ maxLength: 500, showCount: true, rows: 3 }}
         />
       </ModalForm>
 

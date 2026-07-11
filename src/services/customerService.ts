@@ -16,16 +16,16 @@ export interface Customer {
   email: string;
   status?: string;
   isActive?: boolean;
+  branchName?: string;
+  tierName?: string;
+  accountNumber?: string;
+  balance?: number;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export interface CustomerDetail extends Customer {
-  accountNumber?: string;
-  balance?: number;
-  tierName?: string;
-  branchName?: string;
-}
+// Detail carries the same enriched fields as the list row now does.
+export type CustomerDetail = Customer;
 
 export interface CreateCustomerInput {
   fullName: string;
@@ -50,7 +50,15 @@ export type CustomerListParams = {
   email?: string;
   status?: string;
   isActive?: boolean;
+  // Registration date range (inclusive), formatted as YYYY-MM-DD.
+  registeredFrom?: string;
+  registeredTo?: string;
 };
+
+export interface ChangeCustomerTierInput {
+  tierId: string;
+  reason?: string;
+}
 
 // Realtime payload for `customer:registered`, emitted to managers when a new
 // customer signs up and needs approval.
@@ -79,12 +87,19 @@ const getRejectPathCandidates = (customerId: string) => [
   `/customers/${customerId}/reject`,
 ];
 
+const asRecord = (value: unknown): Record<string, unknown> | undefined => (
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
+);
+
+// Both the list and the detail endpoint enrich the customer with
+// account/tier/branch context, which may arrive flat or nested under
+// `account` / `tier` / `branch` — probe both tolerantly.
 const mapCustomer = (item: unknown): Customer | undefined => {
-  if (typeof item !== 'object' || item === null) {
+  const record = asRecord(item);
+  if (!record) {
     return undefined;
   }
 
-  const record = item as Record<string, unknown>;
   const id = pickString(record, ['id', 'customerId', '_id']);
   const fullName = pickString(record, ['fullName', 'name']);
   const email = pickString(record, ['email']);
@@ -93,50 +108,34 @@ const mapCustomer = (item: unknown): Customer | undefined => {
     return undefined;
   }
 
+  const account = asRecord(record.account);
+  const tier = asRecord(record.tier);
+  const branch = asRecord(record.branch);
+
   return {
     id,
     fullName,
     email,
     status: pickString(record, ['status']),
     isActive: pickBoolean(record, ['isActive', 'active']),
-    createdAt: pickString(record, ['createdAt']),
-    updatedAt: pickString(record, ['updatedAt']),
-  };
-};
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined => (
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined
-);
-
-// The detail endpoint enriches the customer with account/tier/branch context,
-// which may arrive flat or nested — probe both tolerantly.
-const mapCustomerDetail = (item: unknown): CustomerDetail | undefined => {
-  const base = mapCustomer(item);
-  const record = asRecord(item);
-  if (!base || !record) {
-    return base as CustomerDetail | undefined;
-  }
-
-  const account = asRecord(record.account);
-  const tier = asRecord(record.tier);
-  const branch = asRecord(record.branch);
-
-  return {
-    ...base,
+    branchName:
+      pickString(record, ['branchName'])
+      ?? (branch ? pickString(branch, ['name', 'title']) : undefined),
+    tierName:
+      pickString(record, ['tierName'])
+      ?? (tier ? pickString(tier, ['name', 'title']) : undefined),
     accountNumber:
       pickString(record, ['accountNumber', 'account_number'])
       ?? (account ? pickString(account, ['accountNumber', 'account_number', 'number']) : undefined),
     balance:
       pickNumber(record, ['balance', 'availableBalance'])
       ?? (account ? pickNumber(account, ['balance', 'availableBalance']) : undefined),
-    tierName:
-      pickString(record, ['tierName'])
-      ?? (tier ? pickString(tier, ['name', 'title']) : undefined),
-    branchName:
-      pickString(record, ['branchName'])
-      ?? (branch ? pickString(branch, ['name', 'title']) : undefined),
+    createdAt: pickString(record, ['createdAt']),
+    updatedAt: pickString(record, ['updatedAt']),
   };
 };
+
+const mapCustomerDetail = mapCustomer;
 
 export const mapCustomerRegisteredEvent = (payload: unknown): CustomerRegisteredEvent | undefined => {
   const record = asRecord(payload);
@@ -267,5 +266,10 @@ export const customerService = {
 
   deleteCustomer(customerId: string) {
     return sendToFirstAvailableEndpoint<Customer>('delete', getCustomerPathCandidates(customerId));
+  },
+
+  // Manually override a customer's account tier.
+  changeCustomerTier(customerId: string, data: ChangeCustomerTierInput) {
+    return api.patch<ApiResponse<unknown>>(`/manager/customers/${customerId}/tier`, data);
   },
 };

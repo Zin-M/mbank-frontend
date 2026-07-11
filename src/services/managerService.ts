@@ -1,5 +1,6 @@
 import api from './api';
 import type { ApiResponse } from './authService';
+import { branchService } from './branchService';
 import {
   normalizeListResponse,
   pickBoolean,
@@ -21,10 +22,8 @@ export interface Manager {
   updatedAt?: string;
 }
 
-export interface Branch {
-  id: string;
-  name: string;
-}
+// Branch is owned by branchService — re-exported here for existing consumers.
+export type { Branch } from './branchService';
 
 export interface CreateManagerInput {
   branchId: string;
@@ -79,22 +78,6 @@ const mapManager = (item: unknown): Manager | undefined => {
   };
 };
 
-const mapBranch = (item: unknown): Branch | undefined => {
-  if (typeof item !== 'object' || item === null) {
-    return undefined;
-  }
-
-  const record = item as Record<string, unknown>;
-  const id = pickString(record, ['id', 'branchId', '_id']);
-  const name = pickString(record, ['name', 'branchName', 'title']);
-
-  if (!id || !name) {
-    return undefined;
-  }
-
-  return { id, name };
-};
-
 const getFirstAvailableList = async <T>(
   paths: string[],
   mapItem: (item: unknown) => T | undefined,
@@ -122,15 +105,11 @@ const getFirstAvailableList = async <T>(
 
 export const managerService = {
   /**
-   * Fetch all branches for the dropdown.
+   * Fetch all branches for the dropdown. Delegates to branchService so the
+   * mapping logic lives in one place.
    */
-  async getBranches(): Promise<Branch[]> {
-    const result = await getFirstAvailableList(
-      ['/manager/branches', '/branches'],
-      mapBranch,
-    );
-
-    return result.data;
+  getBranches() {
+    return branchService.getBranches();
   },
 
   /**
