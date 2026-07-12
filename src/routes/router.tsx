@@ -22,16 +22,24 @@ import { Support as CustomerSupport } from '../pages/customer/Support';
 import { Login } from '../pages/auth/Login';
 import { ManagerLogin } from '../pages/auth/ManagerLogin';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
+import { Landing } from '../pages/Landing';
+import { MaintenanceGate } from '../components/MaintenanceGate';
 import { useAppStore } from '../store/useAppStore';
 
-// Root Route
+// Root Route — gates the customer-facing app during maintenance and surfaces
+// admin notices; the manager area stays reachable.
 export const rootRoute = createRootRoute({
   component: () => {
-    return <Outlet />;
+    return (
+      <MaintenanceGate>
+        <Outlet />
+      </MaintenanceGate>
+    );
   },
 });
 
-// Index redirect
+// Index — public landing page for logged-out visitors; authenticated users are
+// sent straight to their area.
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
@@ -43,8 +51,8 @@ const indexRoute = createRoute({
     if (userRole === 'customer' && accessToken) {
       throw redirect({ to: '/customer' });
     }
-    throw redirect({ to: '/login' });
-  }
+  },
+  component: Landing,
 });
 
 // Auth Routes

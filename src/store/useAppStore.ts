@@ -19,6 +19,11 @@ interface AppState {
   userRole: 'customer' | 'manager' | null;
   setUserRole: (role: 'customer' | 'manager' | null) => void;
 
+  // Runtime-only: true when the service is in maintenance. Kept in sync by the
+  // status poll and flipped on early by a 503 from any customer request.
+  maintenance: boolean;
+  setMaintenance: (value: boolean) => void;
+
   // Auth tokens
   accessToken: string | null;
   refreshToken: string | null;
@@ -51,6 +56,9 @@ export const useAppStore = create<AppState>((set) => ({
     }
     set({ userRole: role });
   },
+
+  maintenance: false,
+  setMaintenance: (value) => set((state) => (state.maintenance === value ? state : { maintenance: value })),
 
   accessToken: storedAccessToken,
   refreshToken: storedRefreshToken,

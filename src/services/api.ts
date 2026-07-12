@@ -91,6 +91,12 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // Any customer-facing 503 means maintenance is on — flip the gate early;
+    // the status poll then confirms/clears it.
+    if (error.response?.status === 503) {
+      useAppStore.getState().setMaintenance(true);
+    }
+
     if (
       error.response?.status === 401
       && originalRequest
