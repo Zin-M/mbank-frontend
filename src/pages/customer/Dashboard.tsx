@@ -13,7 +13,7 @@ import {
 } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { transactionService } from '../../services/transactionService';
-import type { Account, Transaction } from '../../services/transactionService';
+import type { Account, AccountLimits, Transaction } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -24,12 +24,14 @@ import {
   TransactionTypeTag,
 } from '../../components/transactionHelpers';
 import { StatementCard } from '../../components/StatementCard';
+import { AccountLimitsCard } from '../../components/AccountLimitsCard';
 
 const { Title, Text } = Typography;
 
 export const CustomerDashboard: React.FC = () => {
   const { customerInfo } = useAppStore();
   const [account, setAccount] = useState<Account | undefined>();
+  const [limits, setLimits] = useState<AccountLimits | undefined>();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
@@ -42,8 +44,10 @@ export const CustomerDashboard: React.FC = () => {
       setError(undefined);
 
       try {
-        const [accountData, history] = await Promise.all([
+        const [accountData, limitsData, history] = await Promise.all([
           transactionService.getAccount(),
+          // Limits are a nice-to-have panel — don't fail the page if it errors.
+          transactionService.getLimits().catch(() => undefined),
           transactionService.listTransactions({ limit: 5 }),
         ]);
 
@@ -52,6 +56,7 @@ export const CustomerDashboard: React.FC = () => {
         }
 
         setAccount(accountData);
+        setLimits(limitsData);
         setTransactions(history.data);
       } catch (err) {
         if (active) {
@@ -101,6 +106,8 @@ export const CustomerDashboard: React.FC = () => {
             </Card>
           </Col>
         </Row>
+
+        <AccountLimitsCard limits={limits} />
 
         <Card
           title="Recent Activity"

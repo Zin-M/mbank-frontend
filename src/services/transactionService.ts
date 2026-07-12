@@ -1,8 +1,10 @@
+import axios from 'axios';
 import api from './api';
 import {
   ApiError,
   normalizeItemResponse,
   normalizeListResponse,
+  pickBoolean,
   pickNumber,
   pickString,
   type ApiListResult,
@@ -15,6 +17,27 @@ export interface Account {
   accountNumber: string;
   balance: number;
   status: string;
+}
+
+// One dimension (amount or count) of the customer's daily outbound limit.
+// `limit`/`remaining` are null when that dimension is unlimited.
+export interface DailyLimitDimension {
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+}
+
+export interface AccountLimits {
+  account: Account;
+  tier?: {
+    id: string;
+    name: string;
+    requiresStepUpAuth: boolean;
+  };
+  amount: DailyLimitDimension;
+  count: DailyLimitDimension;
+  // Global single-transaction cap; null = no cap.
+  perTransactionCap: number | null;
 }
 
 export interface Transaction {
@@ -120,16 +143,102 @@ const parseTransactionResult = (data: unknown, replayed: boolean): TransactionRe
   return { transaction, balance, replayed };
 };
 
+// Step-up authentication (tier soft limits): the backend answers 428 when a
+// transfer/withdrawal exceeds the tier's daily limit and emails a 6-digit OTP.
+// The retry must reuse the SAME Idempotency-Key with the same body + stepUpOtp.
+export interface TransactionRequestOptions {
+  // Reuse the key from the original attempt when retrying with an OTP.
+  idempotencyKey?: string;
+  stepUpOtp?: string;
+}
+
+export const createIdempotencyKey = (): string => crypto.randomUUID();
+
+export const isStepUpRequired = (error: unknown): boolean =>
+  axios.isAxiosError(error) && error.response?.status === 428;
+
+const stepUpErrorText = (error: unknown): string => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+    return '';
+  }
+  const data = error.response.data as { error?: unknown } | undefined;
+  return typeof data?.error === 'string' ? data.error : '';
+};
+
+// 401 "Invalid step-up OTP" → wrong code, let the user retype.
+export const isStepUpOtpInvalid = (error: unknown): boolean =>
+  /otp/i.test(stepUpErrorText(error)) && !/expired/i.test(stepUpErrorText(error));
+
+// 401 "…has expired…" → repeat the request WITHOUT stepUpOtp for a fresh 428.
+export const isStepUpOtpExpired = (error: unknown): boolean =>
+  /otp/i.test(stepUpErrorText(error)) && /expired/i.test(stepUpErrorText(error));
+
 // Deposit/withdraw/transfer require a unique Idempotency-Key header so the
 // backend can safely dedupe retries of the same submission.
-const withIdempotencyKey = () => ({
-  headers: { 'Idempotency-Key': crypto.randomUUID() },
+const withIdempotencyKey = (options?: TransactionRequestOptions) => ({
+  headers: { 'Idempotency-Key': options?.idempotencyKey ?? createIdempotencyKey() },
 });
+
+// Only attach stepUpOtp when present (it must be exactly 6 digits when sent).
+const withStepUpOtp = (body: Record<string, unknown>, options?: TransactionRequestOptions) =>
+  options?.stepUpOtp ? { ...body, stepUpOtp: options.stepUpOtp } : body;
+
+// null when the field is null/absent (unlimited); otherwise the parsed number.
+const numberOrNull = (record: Record<string, unknown>, key: string): number | null => {
+  if (record[key] === null || record[key] === undefined) {
+    return null;
+  }
+  return pickNumber(record, [key]) ?? null;
+};
+
+const parseDimension = (raw: unknown): DailyLimitDimension => {
+  const record = isRecord(raw) ? raw : {};
+  return {
+    limit: numberOrNull(record, 'limit'),
+    used: pickNumber(record, ['used']) ?? 0,
+    remaining: numberOrNull(record, 'remaining'),
+  };
+};
 
 export const transactionService = {
   async getAccount(): Promise<Account | undefined> {
     const response = await api.get<unknown>('/transactions/account');
     return normalizeItemResponse(response.data, mapAccount);
+  },
+
+  // Current tier + effective daily outbound limits (withdrawals + outgoing
+  // transfers), with today's used/remaining.
+  async getLimits(): Promise<AccountLimits | undefined> {
+    const response = await api.get<unknown>('/transactions/limits');
+    const payload =
+      isRecord(response.data) && isRecord(response.data.data)
+        ? response.data.data
+        : response.data;
+    if (!isRecord(payload)) {
+      return undefined;
+    }
+
+    const account = isRecord(payload.account) ? payload.account : {};
+    const tier = isRecord(payload.tier) ? payload.tier : undefined;
+    const daily = isRecord(payload.dailyLimits) ? payload.dailyLimits : {};
+
+    return {
+      account: {
+        accountNumber: pickString(account, ['accountNumber', 'account_number', 'number']) ?? '',
+        balance: pickNumber(account, ['balance', 'availableBalance']) ?? 0,
+        status: pickString(account, ['status']) ?? 'Unknown',
+      },
+      tier: tier
+        ? {
+            id: pickString(tier, ['id', 'tierId', '_id']) ?? '',
+            name: pickString(tier, ['name', 'title']) ?? 'Unknown',
+            requiresStepUpAuth: pickBoolean(tier, ['requiresStepUpAuth']) ?? false,
+          }
+        : undefined,
+      amount: parseDimension(daily.amount),
+      count: parseDimension(daily.count),
+      perTransactionCap: numberOrNull(payload, 'perTransactionCap'),
+    };
   },
 
   async listTransactions(params?: TransactionListParams): Promise<ApiListResult<Transaction>> {
@@ -151,20 +260,24 @@ export const transactionService = {
     return parseTransactionResult(response.data, response.status === 200);
   },
 
-  async withdraw(amount: number): Promise<TransactionResult> {
+  async withdraw(amount: number, options?: TransactionRequestOptions): Promise<TransactionResult> {
     const response = await api.post<unknown>(
       '/transactions/withdraw',
-      { amount },
-      withIdempotencyKey(),
+      withStepUpOtp({ amount }, options),
+      withIdempotencyKey(options),
     );
     return parseTransactionResult(response.data, response.status === 200);
   },
 
-  async transfer(toAccountNumber: string, amount: number): Promise<TransactionResult> {
+  async transfer(
+    toAccountNumber: string,
+    amount: number,
+    options?: TransactionRequestOptions,
+  ): Promise<TransactionResult> {
     const response = await api.post<unknown>(
       '/transactions/transfer',
-      { toAccountNumber, amount },
-      withIdempotencyKey(),
+      withStepUpOtp({ toAccountNumber, amount }, options),
+      withIdempotencyKey(options),
     );
     return parseTransactionResult(response.data, response.status === 200);
   },

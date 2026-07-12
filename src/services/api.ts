@@ -77,13 +77,26 @@ const runRefresh = async (): Promise<string | null> => {
   }
 };
 
+// Step-up OTP failures also arrive as 401 ("Invalid step-up OTP" / expired) —
+// those are about the OTP, not the session, so they must not trigger a token
+// refresh (or, worse, a forced logout for a mistyped code).
+const isStepUpOtp401 = (error: { response?: { data?: { error?: unknown } } }): boolean => {
+  const text = error.response?.data?.error;
+  return typeof text === 'string' && /otp/i.test(text);
+};
+
 // Response interceptor — on 401, refresh once and replay the original request.
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+    if (
+      error.response?.status === 401
+      && originalRequest
+      && !originalRequest._retry
+      && !isStepUpOtp401(error)
+    ) {
       originalRequest._retry = true;
 
       if (!refreshPromise) {

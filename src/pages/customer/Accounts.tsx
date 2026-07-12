@@ -11,11 +11,19 @@ import {
   Typography,
 } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
-import { transactionService } from '../../services/transactionService';
+import {
+  createIdempotencyKey,
+  isStepUpOtpExpired,
+  isStepUpOtpInvalid,
+  isStepUpRequired,
+  transactionService,
+} from '../../services/transactionService';
 import type { Account, TransactionResult } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { AccountCard } from '../../components/AccountCard';
 import { TransactionReceipt } from '../../components/TransactionReceipt';
+import { StepUpOtpModal } from '../../components/StepUpOtpModal';
+import { formatCurrency } from '../../components/transactionHelpers';
 
 const { Title, Text } = Typography;
 
@@ -73,6 +81,11 @@ export const Accounts: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<TransactionResult | undefined>();
   const [receiptKind, setReceiptKind] = useState<ActionKind | undefined>();
+  // A withdrawal awaiting step-up verification (428): the retry must reuse the
+  // same Idempotency-Key and amount, plus the emailed 6-digit code.
+  const [stepUp, setStepUp] = useState<{ amount: number; idempotencyKey: string } | undefined>();
+  const [stepUpError, setStepUpError] = useState<string | undefined>();
+  const [stepUpSubmitting, setStepUpSubmitting] = useState(false);
   const [form] = Form.useForm<{ amount: number }>();
 
   const loadAccount = useCallback(async () => {
@@ -103,6 +116,17 @@ export const Accounts: React.FC = () => {
     }
   };
 
+  const finishSuccess = async (result: TransactionResult, kind: ActionKind) => {
+    const label = kind === 'deposit' ? 'Deposit' : 'Withdrawal';
+    message.success(result.replayed ? `${label} already processed.` : `${label} successful.`);
+    setReceipt(result);
+    setReceiptKind(kind);
+    setAction(undefined);
+    setStepUp(undefined);
+    setStepUpError(undefined);
+    await loadAccount();
+  };
+
   const handleSubmit = async () => {
     const values = await form.validateFields();
     if (!action) {
@@ -112,25 +136,82 @@ export const Accounts: React.FC = () => {
     setSubmitting(true);
     setReceipt(undefined);
     const hide = message.loading(action === 'deposit' ? 'Depositing…' : 'Withdrawing…', 0);
+    const idempotencyKey = createIdempotencyKey();
 
     try {
       const result =
         action === 'deposit'
           ? await transactionService.deposit(values.amount)
-          : await transactionService.withdraw(values.amount);
+          : await transactionService.withdraw(values.amount, { idempotencyKey });
 
       hide();
-      const label = action === 'deposit' ? 'Deposit' : 'Withdrawal';
-      message.success(result.replayed ? `${label} already processed.` : `${label} successful.`);
-      setReceipt(result);
-      setReceiptKind(action);
-      setAction(undefined);
-      await loadAccount();
+      await finishSuccess(result, action);
     } catch (err) {
       hide();
-      message.error(getErrorMessage(err, 'Transaction failed, please try again.'));
+      if (action === 'withdraw' && isStepUpRequired(err)) {
+        // Soft limit: the backend emailed a 6-digit code — collect it and retry.
+        setStepUpError(undefined);
+        setStepUp({ amount: values.amount, idempotencyKey });
+        setAction(undefined);
+      } else {
+        message.error(getErrorMessage(err, 'Transaction failed, please try again.'));
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleStepUpSubmit = async (otp: string) => {
+    if (!stepUp) {
+      return;
+    }
+    setStepUpSubmitting(true);
+    setStepUpError(undefined);
+
+    try {
+      const result = await transactionService.withdraw(stepUp.amount, {
+        idempotencyKey: stepUp.idempotencyKey,
+        stepUpOtp: otp,
+      });
+      await finishSuccess(result, 'withdraw');
+    } catch (err) {
+      if (isStepUpOtpInvalid(err)) {
+        setStepUpError('Invalid code — please check the email and try again.');
+      } else if (isStepUpOtpExpired(err)) {
+        setStepUpError('That code expired. Use “Resend code” to get a new one.');
+      } else {
+        setStepUp(undefined);
+        message.error(getErrorMessage(err, 'Withdrawal failed, please try again.'));
+      }
+    } finally {
+      setStepUpSubmitting(false);
+    }
+  };
+
+  // Repeating the request WITHOUT stepUpOtp triggers a fresh 428 + new email
+  // (the backend reuses the same code within its 60s cooldown).
+  const handleStepUpResend = async () => {
+    if (!stepUp) {
+      return;
+    }
+    setStepUpSubmitting(true);
+    setStepUpError(undefined);
+
+    try {
+      const result = await transactionService.withdraw(stepUp.amount, {
+        idempotencyKey: stepUp.idempotencyKey,
+      });
+      // Limits may have reset since — if it just succeeds, finish normally.
+      await finishSuccess(result, 'withdraw');
+    } catch (err) {
+      if (isStepUpRequired(err)) {
+        message.info('A verification code has been sent to your email.');
+      } else {
+        setStepUp(undefined);
+        message.error(getErrorMessage(err, 'Withdrawal failed, please try again.'));
+      }
+    } finally {
+      setStepUpSubmitting(false);
     }
   };
 
@@ -217,6 +298,19 @@ export const Accounts: React.FC = () => {
           </Space>
         </Form>
       </Modal>
+
+      <StepUpOtpModal
+        open={stepUp !== undefined}
+        description={stepUp ? `the withdrawal of ${formatCurrency(stepUp.amount)}` : undefined}
+        submitting={stepUpSubmitting}
+        error={stepUpError}
+        onSubmit={handleStepUpSubmit}
+        onResend={handleStepUpResend}
+        onCancel={() => {
+          setStepUp(undefined);
+          setStepUpError(undefined);
+        }}
+      />
     </div>
   );
 };
