@@ -35,6 +35,16 @@ export interface RefreshTokenInput {
   refreshToken: string;
 }
 
+export interface ForgotPasswordInput {
+  email: string;
+}
+
+export interface ResetPasswordInput {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 export interface LoginResponse {
   message: string;
   accessToken: string;
@@ -91,6 +101,20 @@ export const authService = {
    */
   resendOtp(data: ResendOtpInput) {
     return api.post<ApiResponse<ApiMessageResponse>>('/auth/resend-otp', data);
+  },
+
+  /**
+   * Request a password reset code, emailed to the customer.
+   */
+  forgotPassword(data: ForgotPasswordInput) {
+    return api.post<ApiResponse<ApiMessageResponse>>('/auth/forgot-password', data);
+  },
+
+  /**
+   * Reset the password using the emailed 6-digit code.
+   */
+  resetPassword(data: ResetPasswordInput) {
+    return api.post<ApiResponse<ApiMessageResponse>>('/auth/reset-password', data);
   },
 
   /**

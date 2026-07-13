@@ -174,6 +174,16 @@ export const Login: React.FC = () => {
                   />
                 </Form.Item>
 
+                <div style={{ textAlign: 'right', marginBottom: 16 }}>
+                  <Button
+                    type="link"
+                    onClick={() => navigate({ to: '/forgot-password' })}
+                    style={{ padding: 0, fontSize: 13 }}
+                  >
+                    Forgot password?
+                  </Button>
+                </div>
+
                 <Form.Item style={{ marginBottom: 0 }}>
                   <Button
                     type="primary"
@@ -305,16 +315,6 @@ export const Login: React.FC = () => {
           },
         ]}
       />
-
-      <div style={{ textAlign: 'center', marginTop: 12 }}>
-        <Button
-          type="link"
-          onClick={() => navigate({ to: '/manager/login' })}
-          style={{ color: '#8c8c8c', fontSize: 13 }}
-        >
-          Manager Login →
-        </Button>
-      </div>
     </div>
   );
 };

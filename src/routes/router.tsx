@@ -22,6 +22,7 @@ import { Support as CustomerSupport } from '../pages/customer/Support';
 import { Login } from '../pages/auth/Login';
 import { ManagerLogin } from '../pages/auth/ManagerLogin';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
+import { ForgotPassword } from '../pages/auth/ForgotPassword';
 import { Landing } from '../pages/Landing';
 import { MaintenanceGate } from '../components/MaintenanceGate';
 import { useAppStore } from '../store/useAppStore';
@@ -81,6 +82,12 @@ const verifyOtpRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     email: (search.email as string) || '',
   }),
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => authRoute,
+  path: '/forgot-password',
+  component: ForgotPassword,
 });
 
 // Manager Routes
@@ -214,7 +221,7 @@ const customerSupportRoute = createRoute({
 // Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute]),
+  authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute, forgotPasswordRoute]),
   managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageBranchesRoute, accountTiersRoute, manageCustomersRoute, pendingCustomersRoute, manageTransactionsRoute, securityAlertsRoute, auditLogsRoute, reportsRoute, managerSupportRoute, systemSettingsRoute]),
   customerRoute.addChildren([
     customerDashboardRoute,

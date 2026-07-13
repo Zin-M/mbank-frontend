@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Typography } from 'antd';
 import { ToolOutlined } from '@ant-design/icons';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import { statusService } from '../services/statusService';
 import { useAppStore } from '../store/useAppStore';
 
@@ -16,8 +16,6 @@ const DEFAULT_MESSAGE =
 const brandGradient = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
 
 const MaintenanceScreen: React.FC<{ message?: string }> = ({ message }) => {
-  const navigate = useNavigate();
-
   return (
     <div
       style={{
@@ -51,13 +49,6 @@ const MaintenanceScreen: React.FC<{ message?: string }> = ({ message }) => {
         <Paragraph style={{ color: 'rgba(255,255,255,0.9)', fontSize: 16 }}>
           {message?.trim() || DEFAULT_MESSAGE}
         </Paragraph>
-        <Button
-          type="text"
-          onClick={() => navigate({ to: '/manager/login' })}
-          style={{ color: 'rgba(255,255,255,0.85)', marginTop: 8 }}
-        >
-          Staff login →
-        </Button>
       </div>
     </div>
   );
