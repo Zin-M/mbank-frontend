@@ -1,23 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
-  Card,
   Drawer,
   Empty,
   Grid,
   Pagination,
   Segmented,
   Skeleton,
-  Space,
-  Typography,
   message,
 } from 'antd';
 import {
   BankOutlined,
   CreditCardOutlined,
-  CustomerServiceOutlined,
   FrownOutlined,
   MessageOutlined,
   PlusOutlined,
@@ -41,11 +36,10 @@ import type {
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { useSupportSocket } from '../../hooks/useSupportSocket';
 import { TicketThread } from '../../components/TicketThread';
-import { TicketCategoryTag, TicketStatusTag, isTicketClosed } from '../../components/supportHelpers';
-
-const { Title, Text, Paragraph } = Typography;
-
-const brandGradient = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+import { isTicketClosed } from '../../components/supportHelpers';
+import { Pill } from '../../components/customer/primitives';
+import { mb } from '../../theme/customer';
+import type { Tone } from '../../theme/customer';
 
 type StatusFilter = 'All' | TicketStatus;
 
@@ -75,6 +69,15 @@ const categoryIcons: Record<string, React.ReactNode> = {
   Other: <QuestionCircleOutlined />,
 };
 
+const statusTone: Record<string, Tone> = {
+  Open: 'brand',
+  In_Progress: 'warning',
+  Resolved: 'positive',
+  Closed: 'neutral',
+};
+
+const humanize = (value: string): string => value.replace(/_/g, ' ');
+
 // Friendly "2h ago"-style timestamps for the ticket cards.
 const timeAgo = (iso?: string): string => {
   if (!iso) {
@@ -97,6 +100,7 @@ const timeAgo = (iso?: string): string => {
 
 const PAGE_SIZE = 10;
 
+/** Support / tickets (design 4d, drawer 5g). */
 export const Support: React.FC = () => {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -215,34 +219,36 @@ export const Support: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      {/* Header */}
+    <div style={{ maxWidth: 820, margin: '0 auto' }}>
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: 12,
-          marginBottom: 8,
+          marginBottom: 18,
         }}
       >
         <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            <CustomerServiceOutlined style={{ marginRight: 10, color: '#667eea' }} />
-            How can we help?
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Ask us anything about your accounts, cards or transfers — we usually reply within a
-            business day.
-          </Paragraph>
+          <h1 className="mb-h1">How can we help?</h1>
+          <div className="mb-sub" style={{ marginTop: 4 }}>
+            We usually reply within a business day.
+          </div>
         </div>
         <Button
           type="primary"
-          size="large"
           icon={<PlusOutlined />}
           onClick={() => setCreateOpen(true)}
-          style={{ background: brandGradient, border: 'none', boxShadow: '0 4px 14px rgba(102,126,234,0.4)' }}
+          style={{
+            height: 44,
+            padding: '0 20px',
+            borderRadius: 14,
+            fontWeight: 600,
+            border: 'none',
+            background: mb.gradient,
+            boxShadow: mb.ctaShadow,
+          }}
         >
           New Ticket
         </Button>
@@ -257,26 +263,23 @@ export const Support: React.FC = () => {
           setStatusFilter(value);
           setPage(1);
         }}
-        style={{ marginBottom: 16 }}
-        block={isMobile}
+        style={{ marginBottom: 18 }}
       />
 
-      {/* Ticket cards */}
       {loading ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          {[0, 1, 2].map((i) => (
-            <Card key={i}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="mb-card">
               <Skeleton active paragraph={{ rows: 1 }} title={{ width: '55%' }} />
-            </Card>
+            </div>
           ))}
-        </Space>
+        </div>
       ) : data.length === 0 ? (
-        <Card style={{ textAlign: 'center', padding: '24px 0' }}>
+        <div className="mb-card" style={{ textAlign: 'center', padding: '24px 0' }}>
           <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
-              statusFilter === 'All'
-                ? 'No conversations yet'
-                : 'No tickets match this filter'
+              statusFilter === 'All' ? 'No conversations yet' : 'No tickets match this filter'
             }
           >
             {statusFilter === 'All' && (
@@ -285,59 +288,100 @@ export const Support: React.FC = () => {
               </Button>
             )}
           </Empty>
-        </Card>
+        </div>
       ) : (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {data.map((ticket) => (
-            <Card
+            <div
               key={ticket.id}
-              hoverable
+              role="button"
+              tabIndex={0}
               onClick={() => openTicket(ticket.id)}
-              styles={{ body: { padding: isMobile ? 14 : '16px 20px' } }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  openTicket(ticket.id);
+                }
+              }}
+              className="mb-card"
+              style={{
+                padding: '18px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                cursor: 'pointer',
+              }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <span
+                className="mb-tile"
+                style={{
+                  width: 46,
+                  height: 46,
+                  borderRadius: 14,
+                  fontSize: 18,
+                  background: mb.gradient,
+                  color: '#fff',
+                }}
+              >
+                {categoryIcons[ticket.category] ?? <MessageOutlined />}
+              </span>
+
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: '50%',
-                    background: brandGradient,
-                    color: '#fff',
+                    fontWeight: 600,
+                    fontSize: 15,
+                    color: mb.ink,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {ticket.subject}
+                </div>
+                <div
+                  style={{
                     display: 'flex',
+                    gap: 8,
+                    marginTop: 6,
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 18,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <Pill variant={statusTone[ticket.status] ?? 'neutral'}>
+                    {humanize(ticket.status)}
+                  </Pill>
+                  <span style={{ fontSize: 12, color: mb.muted }}>
+                    {humanize(ticket.category)} ·{' '}
+                    {timeAgo(ticket.lastMessageAt ?? ticket.updatedAt ?? ticket.createdAt)}
+                  </span>
+                </div>
+              </div>
+
+              {ticket.messageCount !== undefined && (
+                <span
+                  title={`${ticket.messageCount} messages`}
+                  style={{
+                    minWidth: 22,
+                    height: 22,
+                    padding: '0 6px',
+                    borderRadius: 11,
+                    background: mb.brandBg,
+                    color: mb.brand,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    lineHeight: '22px',
+                    textAlign: 'center',
                     flexShrink: 0,
                   }}
                 >
-                  {categoryIcons[ticket.category] ?? <MessageOutlined />}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Text strong ellipsis style={{ display: 'block', fontSize: 15 }}>
-                    {ticket.subject}
-                  </Text>
-                  <Space size={6} wrap style={{ marginTop: 6 }}>
-                    <TicketStatusTag status={ticket.status} />
-                    <TicketCategoryTag category={ticket.category} />
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {timeAgo(ticket.lastMessageAt ?? ticket.updatedAt ?? ticket.createdAt)}
-                    </Text>
-                  </Space>
-                </div>
-                <Space size={10} style={{ flexShrink: 0 }}>
-                  {ticket.messageCount !== undefined && (
-                    <Badge
-                      count={ticket.messageCount}
-                      style={{ backgroundColor: '#f0f0f0', color: 'rgba(0,0,0,0.65)' }}
-                      title={`${ticket.messageCount} messages`}
-                    />
-                  )}
-                  <RightOutlined style={{ color: 'rgba(0,0,0,0.3)' }} />
-                </Space>
-              </div>
-            </Card>
+                  {ticket.messageCount}
+                </span>
+              )}
+              <RightOutlined style={{ color: '#c3c3d0' }} />
+            </div>
           ))}
-        </Space>
+        </div>
       )}
 
       {total > PAGE_SIZE && (
@@ -359,7 +403,13 @@ export const Support: React.FC = () => {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onFinish={handleCreate}
-        modalProps={{ destroyOnClose: true, maskClosable: false }}
+        modalProps={{
+          rootClassName: 'mb-portal',
+          destroyOnClose: true,
+          maskClosable: false,
+          centered: true,
+        }}
+        width={480}
         submitter={{ searchConfig: { submitText: 'Open Ticket', resetText: 'Cancel' } }}
       >
         <ProFormSelect
@@ -385,32 +435,40 @@ export const Support: React.FC = () => {
         />
       </ModalForm>
 
-      {/* Conversation */}
+      {/* Conversation (design 5g) */}
       <Drawer
-        title={detail?.subject ?? 'Ticket'}
-        width={isMobile ? '100%' : 560}
+        rootClassName="mb-portal"
+        width={isMobile ? '100%' : 520}
         open={detail !== undefined || detailLoading}
         onClose={() => setDetail(undefined)}
         destroyOnClose
-        extra={detail ? <TicketStatusTag status={detail.status} /> : undefined}
-        styles={{ body: { display: 'flex', flexDirection: 'column' } }}
+        title={
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: mb.ink }}>
+              {detail?.subject ?? 'Ticket'}
+            </div>
+            {detail && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <Pill variant={statusTone[detail.status] ?? 'neutral'}>
+                  {humanize(detail.status)}
+                </Pill>
+                <Pill variant="brand">{humanize(detail.category)}</Pill>
+              </div>
+            )}
+          </div>
+        }
+        styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}
       >
-        {detail && (
-          <Space size={4} wrap style={{ marginBottom: 12 }}>
-            <TicketCategoryTag category={detail.category} />
-          </Space>
-        )}
-        <div style={{ flex: 1, minHeight: 0 }}>
-          <TicketThread
-            messages={detail?.messages ?? []}
-            viewerRole="customer"
-            loading={detailLoading}
-            sending={sending}
-            disabled={isTicketClosed(detail?.status)}
-            disabledHint="This ticket is closed. Open a new ticket if you still need help."
-            onSend={handleReply}
-          />
-        </div>
+        <TicketThread
+          messages={detail?.messages ?? []}
+          viewerRole="customer"
+          variant="customer"
+          loading={detailLoading}
+          sending={sending}
+          disabled={isTicketClosed(detail?.status)}
+          disabledHint="This ticket is closed. Open a new ticket if you still need help."
+          onSend={handleReply}
+        />
       </Drawer>
     </div>
   );

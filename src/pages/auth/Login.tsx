@@ -6,7 +6,7 @@ import {
   MailOutlined,
   BankOutlined,
 } from '@ant-design/icons';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAppStore } from '../../store/useAppStore';
 import { authService } from '../../services/authService';
 import { branchService } from '../../services/branchService';
@@ -31,7 +31,11 @@ type RegisterFormValues = {
 export const Login: React.FC = () => {
   const navigate = useNavigate();
   const { setUserRole, setTokens, setCustomerInfo } = useAppStore();
-  const [activeTab, setActiveTab] = useState<string>('login');
+  // The landing page's "Open account" CTAs arrive with ?tab=register.
+  // `strict: false` keeps this decoupled from the route definition, which
+  // already imports this component.
+  const { tab } = useSearch({ strict: false }) as { tab?: string };
+  const [activeTab, setActiveTab] = useState<string>(tab === 'register' ? 'register' : 'login');
   const [loginLoading, setLoginLoading] = useState(false);
   const [registerLoading, setRegisterLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);

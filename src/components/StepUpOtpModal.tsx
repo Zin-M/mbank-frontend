@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Modal, Space, Typography } from 'antd';
-import { SafetyCertificateOutlined } from '@ant-design/icons';
-
-const { Text } = Typography;
+import { Alert, Button, Input, Modal } from 'antd';
+import { SafetyOutlined } from '@ant-design/icons';
+import { mb } from '../theme/customer';
 
 interface StepUpOtpModalProps {
   open: boolean;
-  // e.g. "Transfer of $60.00 to 104346767470"
+  // e.g. "the transfer of $60.00 to 104346767470"
   description?: string;
   submitting?: boolean;
   // Shown inside the modal (e.g. "Invalid step-up OTP")
@@ -17,10 +16,10 @@ interface StepUpOtpModalProps {
 }
 
 /**
- * Step-up verification dialog: shown when the backend answers 428 because a
- * transfer/withdrawal exceeds the tier's daily limit. The user enters the
- * 6-digit code emailed to them; the parent retries the original request with
- * the same Idempotency-Key plus `stepUpOtp`.
+ * Step-up verification dialog (design 5f): shown when the backend answers 428
+ * because a transfer/withdrawal exceeds the tier's daily limit. The user enters
+ * the 6-digit code emailed to them; the parent retries the original request
+ * with the same Idempotency-Key plus `stepUpOtp`.
  */
 export const StepUpOtpModal: React.FC<StepUpOtpModalProps> = ({
   open,
@@ -37,57 +36,100 @@ export const StepUpOtpModal: React.FC<StepUpOtpModalProps> = ({
     <Modal
       // Reset the code once the dialog has fully closed, ready for a fresh open.
       afterClose={() => setOtp('')}
-      title={(
-        <Space>
-          <SafetyCertificateOutlined style={{ color: '#faad14' }} />
-          Verification required
-        </Space>
-      )}
+      rootClassName="mb-portal"
       open={open}
       onCancel={() => {
         if (!submitting) {
           onCancel();
         }
       }}
+      width={420}
+      centered
       maskClosable={false}
       destroyOnClose
-      footer={[
-        <Button key="resend" onClick={onResend} disabled={submitting}>
-          Resend code
-        </Button>,
+      title={null}
+      footer={null}
+    >
+      <div style={{ textAlign: 'center', padding: '8px 4px 4px' }}>
+        <div
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: '50%',
+            margin: '0 auto 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 26,
+            color: mb.brand,
+            background: 'linear-gradient(135deg, rgba(102,126,234,0.14), rgba(118,75,162,0.14))',
+          }}
+        >
+          <SafetyOutlined />
+        </div>
+
+        <div style={{ fontSize: 19, fontWeight: 700, color: mb.ink }}>Verification required</div>
+        <div style={{ fontSize: 13, color: mb.muted, marginTop: 6, lineHeight: 1.5 }}>
+          This exceeds your daily limit. Enter the 6-digit code we emailed you to confirm
+          {description ? ` ${description}` : ' this transaction'}.
+        </div>
+
+        {error && (
+          <Alert
+            type="error"
+            showIcon
+            message={error}
+            style={{ marginTop: 16, textAlign: 'left' }}
+          />
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '22px 0' }}>
+          <Input.OTP length={6} value={otp} onChange={setOtp} autoFocus disabled={submitting} />
+        </div>
+
         <Button
-          key="submit"
           type="primary"
+          block
           loading={submitting}
           disabled={otp.length !== 6}
           onClick={() => onSubmit(otp)}
+          style={{
+            height: 48,
+            borderRadius: 14,
+            fontSize: 15,
+            fontWeight: 700,
+            border: 'none',
+            background: mb.gradient,
+            boxShadow: mb.ctaShadow,
+          }}
         >
-          Verify & continue
-        </Button>,
-      ]}
-    >
-      <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Text>
-          This exceeds your daily limit. Enter the 6-digit code we emailed you to confirm
-          {description ? ` ${description}` : ' this transaction'}.
-        </Text>
+          Verify &amp; continue
+        </Button>
 
-        {error && <Alert type="error" showIcon message={error} />}
-
-        <div style={{ textAlign: 'center', padding: '8px 0' }}>
-          <Input.OTP
-            length={6}
-            value={otp}
-            onChange={setOtp}
-            autoFocus
+        <div style={{ marginTop: 14, fontSize: 13, color: mb.muted }}>
+          Didn&rsquo;t get it?{' '}
+          <button
+            type="button"
+            onClick={onResend}
             disabled={submitting}
-          />
+            style={{
+              border: 'none',
+              background: 'none',
+              padding: 0,
+              font: 'inherit',
+              fontWeight: 600,
+              color: mb.brand,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Resend code
+          </button>
         </div>
 
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          Each code is single-use. If it expired, use “Resend code” to get a new one.
-        </Text>
-      </Space>
+        <div style={{ marginTop: 10, fontSize: 12, color: mb.faint }}>
+          Each code is single-use.
+        </div>
+      </div>
     </Modal>
   );
 };

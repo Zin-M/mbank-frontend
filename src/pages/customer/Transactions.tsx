@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Card, Grid, Select, Space, Table, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Empty, Grid, Input, Pagination, Select, Skeleton } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { transactionService } from '../../services/transactionService';
 import type {
   Transaction,
@@ -8,14 +8,8 @@ import type {
   TransactionType,
 } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
-import {
-  formatCurrency,
-  isCredit,
-  TransactionStatusTag,
-  TransactionTypeTag,
-} from '../../components/transactionHelpers';
-
-const { Title, Text } = Typography;
+import { TransactionRow } from '../../components/customer/TransactionRow';
+import { mb } from '../../theme/customer';
 
 const typeOptions: { label: string; value: TransactionType }[] = [
   { label: 'Deposit', value: 'Deposit' },
@@ -31,16 +25,20 @@ const statusOptions: { label: string; value: TransactionStatus }[] = [
   { label: 'Rolled Back', value: 'RolledBack' },
 ];
 
+const PAGE_SIZE = 20;
+
+/** Transaction history (design 4c). */
 export const Transactions: React.FC = () => {
   const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [data, setData] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [type, setType] = useState<TransactionType | undefined>();
   const [status, setStatus] = useState<TransactionStatus | undefined>();
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,7 +47,7 @@ export const Transactions: React.FC = () => {
     try {
       const result = await transactionService.listTransactions({
         page,
-        limit: pageSize,
+        limit: PAGE_SIZE,
         type,
         status,
       });
@@ -60,53 +58,56 @@ export const Transactions: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, type, status]);
+  }, [page, type, status]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const columns: ColumnsType<Transaction> = [
-    {
-      title: 'Date',
-      dataIndex: 'createdAt',
-      render: (value?: string) => (value ? new Date(value).toLocaleString() : '—'),
-    },
-    {
-      title: 'Type',
-      dataIndex: 'type',
-      render: (value: string) => <TransactionTypeTag type={value} />,
-    },
-    {
-      title: 'Amount',
-      dataIndex: 'amount',
-      align: 'right',
-      render: (value: number, record) => (
-        <Text strong style={{ color: isCredit(record.type) ? '#3f8600' : '#cf1322' }}>
-          {isCredit(record.type) ? '+' : '-'}
-          {formatCurrency(value)}
-        </Text>
-      ),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      render: (value: string) => <TransactionStatusTag status={value} />,
-    },
-  ];
+  // The list endpoint has no text-search parameter, so the box narrows the rows
+  // already on screen rather than pretending to query the whole history.
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+      return data;
+    }
+    return data.filter((item) =>
+      [item.type.replace(/_/g, ' '), item.referenceId, String(item.amount), item.status]
+        .filter(Boolean)
+        .some((field) => (field as string).toLowerCase().includes(needle)),
+    );
+  }, [data, query]);
+
+  const firstIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastIndex = Math.min(page * PAGE_SIZE, total);
 
   return (
     <div>
-      <Title level={2}>Transaction History</Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 18,
+        }}
+      >
+        <h1 className="mb-h1">Transaction History</h1>
 
-      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 24 }} />}
-
-      <Card>
-        <Space style={{ marginBottom: 16 }} wrap>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Input
+            allowClear
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            prefix={<SearchOutlined style={{ color: mb.faint }} />}
+            placeholder="Search this page"
+            style={{ width: 210 }}
+          />
           <Select
             allowClear
             placeholder="All types"
-            style={{ width: 160 }}
+            style={{ width: 150 }}
             options={typeOptions}
             value={type}
             onChange={(value) => {
@@ -117,7 +118,7 @@ export const Transactions: React.FC = () => {
           <Select
             allowClear
             placeholder="All statuses"
-            style={{ width: 160 }}
+            style={{ width: 150 }}
             options={statusOptions}
             value={status}
             onChange={(value) => {
@@ -125,28 +126,84 @@ export const Transactions: React.FC = () => {
               setPage(1);
             }}
           />
-        </Space>
+        </div>
+      </div>
 
-        <Table<Transaction>
-          rowKey="id"
-          columns={columns}
-          dataSource={data}
-          loading={loading}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-            responsive: true,
-            simple: !screens.sm,
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage);
-              setPageSize(nextPageSize);
-            },
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 20 }} />}
+
+      <div className="mb-card mb-card--flush">
+        {!isMobile && (
+          <div
+            style={{
+              display: 'flex',
+              padding: '14px 22px',
+              fontSize: 12,
+              fontWeight: 600,
+              color: mb.muted,
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+              borderBottom: `1px solid ${mb.canvas}`,
+            }}
+          >
+            <div style={{ flex: 2.4 }}>Transaction</div>
+            <div style={{ flex: 1.6 }}>Date</div>
+            <div style={{ flex: 1 }}>Status</div>
+            <div style={{ flex: 1, textAlign: 'right' }}>Amount</div>
+          </div>
+        )}
+
+        {loading ? (
+          <div style={{ padding: 22 }}>
+            <Skeleton active paragraph={{ rows: 5 }} title={false} />
+          </div>
+        ) : rows.length === 0 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={query ? 'Nothing on this page matches your search' : 'No transactions yet'}
+            style={{ padding: '36px 0' }}
+          />
+        ) : (
+          <div style={{ padding: isMobile ? '0 16px' : 0 }}>
+            {rows.map((item, index) => (
+              <TransactionRow
+                key={item.id}
+                item={item}
+                variant={isMobile ? 'compact' : 'table'}
+                last={index === rows.length - 1}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {total > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginTop: 16,
+            fontSize: 13,
+            color: mb.muted,
           }}
-        />
-      </Card>
+        >
+          <span>
+            Showing {firstIndex}–{lastIndex} of {total}
+          </span>
+          {total > PAGE_SIZE && (
+            <Pagination
+              current={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              simple={isMobile}
+              showSizeChanger={false}
+              onChange={setPage}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 };

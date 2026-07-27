@@ -1,46 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Button,
-  Card,
-  Empty,
-  Form,
-  Input,
-  List,
-  message,
-  Modal,
-  Popconfirm,
-  Spin,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  UserOutlined,
-} from '@ant-design/icons';
+import { Button, Empty, Form, Input, Modal, Popconfirm, Spin, Tooltip, message } from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { beneficiaryService } from '../services/beneficiaryService';
 import type { Beneficiary } from '../services/beneficiaryService';
 import { getErrorMessage } from '../services/apiResponseUtils';
-
-const { Text } = Typography;
+import { mb } from '../theme/customer';
 
 // Groups the account number into blocks of four, card-number style.
 const formatAccountNumber = (value: string): string =>
   value.replace(/(.{4})/g, '$1 ').trim();
 
+const initialOf = (nickname: string): string => nickname.trim().charAt(0).toUpperCase() || '?';
+
 interface BeneficiaryPickerProps {
   // Called with the beneficiary's account number when a row is clicked.
   onSelect: (accountNumber: string) => void;
+  /** Account number currently in the transfer form — highlights its row. */
+  selected?: string;
 }
 
 /**
- * Saved-recipients pick-list for the transfer form. Selecting a row fills the
- * recipient account number; rows whose target can't receive right now
+ * Saved-recipients pick-list for the transfer form (design 4b). Selecting a row
+ * fills the recipient account number; rows whose target can't receive right now
  * (canReceive === false) are greyed out and not selectable.
  */
-export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect }) => {
+export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect, selected }) => {
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -109,99 +93,165 @@ export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect }
   };
 
   return (
-    <Card
-      title="Saved Recipients"
-      size="small"
-      style={{ marginTop: 20 }}
-      extra={(
-        <Button size="small" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
-          Add
-        </Button>
-      )}
-      styles={{ body: { padding: beneficiaries.length === 0 ? 16 : 0 } }}
-    >
+    <div className="mb-card" style={{ height: '100%' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 12,
+        }}
+      >
+        <span className="mb-card-title">Saved recipients</span>
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          style={{
+            border: 'none',
+            background: 'none',
+            padding: 0,
+            font: 'inherit',
+            fontSize: 12,
+            fontWeight: 600,
+            color: mb.brand,
+            cursor: 'pointer',
+          }}
+        >
+          <PlusOutlined /> Add
+        </button>
+      </div>
+
       <Spin spinning={loading}>
         {beneficiaries.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No saved recipients yet"
-          />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No saved recipients yet" />
         ) : (
-          <List
-            dataSource={beneficiaries}
-            renderItem={(beneficiary) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {beneficiaries.map((beneficiary) => {
               const disabled = !beneficiary.canReceive;
+              const isSelected = selected === beneficiary.accountNumber;
+
               return (
-                <List.Item
+                <div
+                  key={beneficiary.id}
+                  onClick={() => !disabled && onSelect(beneficiary.accountNumber)}
                   style={{
-                    padding: '10px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: 10,
+                    borderRadius: 12,
+                    background: isSelected ? mb.canvas : undefined,
+                    opacity: disabled ? 0.5 : 1,
                     cursor: disabled ? 'not-allowed' : 'pointer',
-                    opacity: disabled ? 0.45 : 1,
                   }}
-                  onClick={() => {
-                    if (!disabled) {
-                      onSelect(beneficiary.accountNumber);
-                    }
-                  }}
-                  actions={[
+                >
+                  <span
+                    className="mb-tile"
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: '50%',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      background: isSelected ? mb.gradient : mb.brandBg,
+                      color: isSelected ? '#fff' : mb.brand,
+                    }}
+                  >
+                    {initialOf(beneficiary.nickname)}
+                  </span>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 600,
+                        color: mb.ink,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {beneficiary.nickname}
+                      </span>
+                      {disabled && (
+                        <Tooltip title="This account can't receive transfers right now">
+                          <span
+                            style={{
+                              fontSize: 10,
+                              background: '#f0f1f6',
+                              color: mb.muted,
+                              padding: '1px 7px',
+                              borderRadius: 10,
+                              flexShrink: 0,
+                            }}
+                          >
+                            Unavailable
+                          </span>
+                        </Tooltip>
+                      )}
+                    </div>
+                    {/* The holder name goes in the tooltip rather than the line
+                        — the row is narrow and the number must stay readable. */}
+                    <div
+                      title={beneficiary.holderName}
+                      style={{
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                        color: mb.muted,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatAccountNumber(beneficiary.accountNumber)}
+                    </div>
+                  </div>
+
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<EditOutlined />}
+                    aria-label={`Rename ${beneficiary.nickname}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      renameForm.setFieldsValue({ nickname: beneficiary.nickname });
+                      setRenameTarget(beneficiary);
+                    }}
+                  />
+                  <Popconfirm
+                    title="Remove this recipient?"
+                    onConfirm={() => handleDelete(beneficiary)}
+                    onPopupClick={(event) => event.stopPropagation()}
+                    okText="Remove"
+                    cancelText="Cancel"
+                  >
                     <Button
-                      key="rename"
                       type="text"
                       size="small"
-                      icon={<EditOutlined />}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        renameForm.setFieldsValue({ nickname: beneficiary.nickname });
-                        setRenameTarget(beneficiary);
-                      }}
-                    />,
-                    <Popconfirm
-                      key="delete"
-                      title="Remove this recipient?"
-                      onConfirm={() => handleDelete(beneficiary)}
-                      onPopupClick={(event) => event.stopPropagation()}
-                      okText="Remove"
-                      cancelText="Cancel"
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={(event) => event.stopPropagation()}
-                      />
-                    </Popconfirm>,
-                  ]}
-                >
-                  <List.Item.Meta
-                    avatar={<UserOutlined style={{ fontSize: 18, color: '#667eea' }} />}
-                    title={(
-                      <span>
-                        <Text strong>{beneficiary.nickname}</Text>
-                        {disabled && (
-                          <Tooltip title="This account can't receive transfers right now">
-                            <Tag color="default" style={{ marginLeft: 8 }}>Unavailable</Tag>
-                          </Tooltip>
-                        )}
-                      </span>
-                    )}
-                    description={(
-                      <Text type="secondary" style={{ fontSize: 12, fontFamily: 'monospace' }}>
-                        {formatAccountNumber(beneficiary.accountNumber)}
-                        {beneficiary.holderName && ` · ${beneficiary.holderName}`}
-                      </Text>
-                    )}
-                  />
-                </List.Item>
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label={`Remove ${beneficiary.nickname}`}
+                      onClick={(event) => event.stopPropagation()}
+                    />
+                  </Popconfirm>
+                </div>
               );
-            }}
-          />
+            })}
+          </div>
         )}
       </Spin>
 
       {/* ADD RECIPIENT */}
       <Modal
         title="Add Recipient"
+        rootClassName="mb-portal"
         open={addOpen}
         onOk={handleAdd}
         onCancel={() => setAddOpen(false)}
@@ -234,6 +284,7 @@ export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect }
       {/* RENAME RECIPIENT */}
       <Modal
         title="Rename Recipient"
+        rootClassName="mb-portal"
         open={renameTarget !== undefined}
         onOk={handleRename}
         onCancel={() => setRenameTarget(undefined)}
@@ -255,6 +306,6 @@ export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect }
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </div>
   );
 };

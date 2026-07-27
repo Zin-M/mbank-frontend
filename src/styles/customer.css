@@ -1,0 +1,652 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   MBank customer surface — "Direction 3b"
+
+   White top nav with pill tabs, #f4f5f9 canvas, soft-elevation bento cards
+   and the purple brand gradient. Mirrors src/theme/customer.ts; keep the
+   palettes in step.
+
+   Everything is scoped under .mb-customer (the shell) or .mb-portal
+   (rootClassName on modals/drawers, which render outside the shell).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.mb-customer,
+.mb-portal {
+  --mb-brand: #667eea;
+  --mb-brand-deep: #764ba2;
+  --mb-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+  --mb-canvas: #f4f5f9;
+  --mb-surface: #ffffff;
+  --mb-border: #ecedf2;
+  --mb-field: #fafbfd;
+
+  --mb-ink: #1a1a2e;
+  --mb-ink-soft: #6b6b80;
+  --mb-muted: #9a9aae;
+  --mb-faint: #b3b3c2;
+
+  --mb-brand-bg: #eef1fd;
+  --mb-pos: #3f8600;
+  --mb-pos-bg: #e9f7ef;
+  --mb-neg: #cf1322;
+  --mb-neg-bg: #fdecec;
+
+  --mb-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --mb-cta-shadow: 0 10px 24px -8px rgba(102, 126, 234, 0.6);
+  --mb-hero-shadow: 0 16px 40px -12px rgba(102, 126, 234, 0.5);
+}
+
+/* The app has no global reset, so `height: 100%` on a padded card would
+   otherwise overflow its grid cell by the padding. */
+.mb-customer,
+.mb-portal,
+.mb-customer *,
+.mb-customer *::before,
+.mb-customer *::after,
+.mb-portal *,
+.mb-portal *::before,
+.mb-portal *::after {
+  box-sizing: border-box;
+}
+
+/* ───────────────────────── Shell ───────────────────────── */
+
+.mb-customer {
+  min-height: 100vh;
+  background: var(--mb-canvas);
+  color: var(--mb-ink);
+}
+
+.mb-topbar {
+  height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 28px;
+  background: var(--mb-surface);
+  border-bottom: 1px solid var(--mb-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.mb-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 24px;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.mb-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--mb-gradient);
+  color: #fff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mb-wordmark span {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--mb-ink);
+  letter-spacing: -0.2px;
+}
+
+.mb-tabs {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mb-tab {
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--mb-ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mb-tab:hover {
+  background: #f7f8fc;
+  color: var(--mb-ink);
+}
+
+.mb-tab.is-active,
+.mb-tab.is-active:hover {
+  background: var(--mb-brand-bg);
+  color: var(--mb-brand);
+  font-weight: 600;
+}
+
+/* Bordered square that hosts the notification bell. */
+.mb-iconbtn {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--mb-border);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--mb-surface);
+}
+
+.mb-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--mb-gradient);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+button.mb-avatar {
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mb-userbtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  padding: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--mb-ink);
+}
+
+.mb-userbtn:hover {
+  background: #f7f8fc;
+}
+
+.mb-username {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mb-ink);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-content {
+  padding: 26px 28px 32px;
+}
+
+.mb-footer {
+  padding: 8px 28px 28px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--mb-muted);
+}
+
+/* ── Mobile shell: compact top bar + bottom tab bar (design 5a–5d) ── */
+
+.mb-mobile-bar {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background: var(--mb-surface);
+  border-bottom: 1px solid var(--mb-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.mb-mobile-bar .mb-logo {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+}
+
+.mb-mobile-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--mb-ink);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: stretch;
+  padding: 0 4px;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mb-surface);
+  border-top: 1px solid var(--mb-border);
+}
+
+.mb-tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 0 10px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--mb-faint);
+  text-decoration: none;
+}
+
+.mb-tabbar a .anticon {
+  font-size: 18px;
+}
+
+.mb-tabbar a.is-active {
+  color: var(--mb-brand);
+  font-weight: 600;
+}
+
+/* ───────────────────────── Surfaces ───────────────────────── */
+
+.mb-card {
+  background: var(--mb-surface);
+  border-radius: 16px;
+  box-shadow: var(--mb-card-shadow);
+  padding: 20px;
+}
+
+.mb-card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.mb-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mb-ink);
+}
+
+.mb-h1 {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--mb-ink);
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+
+.mb-sub {
+  font-size: 13px;
+  color: var(--mb-muted);
+}
+
+.mb-hero {
+  background: var(--mb-gradient);
+  border-radius: 20px;
+  padding: 26px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--mb-hero-shadow);
+}
+
+/* Decorative depth circle inside the gradient heroes. */
+.mb-hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+
+.mb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+/* Amount preset chips ($50 / $100 / …). */
+.mb-chip {
+  border: 1px solid var(--mb-border);
+  background: var(--mb-surface);
+  border-radius: 20px;
+  padding: 6px 16px;
+  font-size: 13px;
+  color: var(--mb-ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mb-chip:hover {
+  border-color: var(--mb-brand);
+  color: var(--mb-brand);
+}
+
+.mb-chip.is-active {
+  border-color: var(--mb-brand);
+  background: var(--mb-brand-bg);
+  color: var(--mb-brand);
+  font-weight: 600;
+}
+
+/* ── Home bento grid (design 3b) ── */
+
+.mb-bento {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.mb-bento > .mb-span2 {
+  grid-column: span 2;
+}
+
+.mb-bento > .mb-tall {
+  grid-row: span 2;
+}
+
+@media (max-width: 1100px) {
+  .mb-bento {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mb-bento > .mb-tall {
+    grid-row: auto;
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .mb-bento {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .mb-bento > .mb-span2,
+  .mb-bento > .mb-tall {
+    grid-column: auto;
+  }
+}
+
+/* Two-column split used by My Account / Send Money (designs 4a, 4b). */
+.mb-split {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .mb-split {
+    flex-direction: column;
+    gap: 14px;
+  }
+}
+
+/* Square icon tile in front of a row / stat. */
+.mb-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ───────────── Ant Design overrides, scoped to the surface ───────────── */
+
+.mb-customer .ant-typography,
+.mb-portal .ant-typography {
+  color: var(--mb-ink);
+}
+
+.mb-customer .ant-input,
+.mb-customer .ant-input-affix-wrapper,
+.mb-customer .ant-input-number,
+.mb-customer .ant-input-number-affix-wrapper,
+.mb-customer .ant-select-selector,
+.mb-portal .ant-input,
+.mb-portal .ant-input-affix-wrapper,
+.mb-portal .ant-input-number,
+.mb-portal .ant-input-number-affix-wrapper,
+.mb-portal .ant-select-selector {
+  border-radius: 12px !important;
+  border-color: var(--mb-border) !important;
+  background: var(--mb-field) !important;
+}
+
+.mb-customer .ant-input:hover,
+.mb-customer .ant-input-affix-wrapper:hover,
+.mb-customer .ant-input-number:hover,
+.mb-customer .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
+.mb-portal .ant-input:hover,
+.mb-portal .ant-input-affix-wrapper:hover,
+.mb-portal .ant-input-number:hover {
+  border-color: var(--mb-brand) !important;
+}
+
+.mb-customer .ant-input-affix-wrapper-focused,
+.mb-customer .ant-input-number-focused,
+.mb-portal .ant-input-affix-wrapper-focused,
+.mb-portal .ant-input-number-focused {
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12) !important;
+}
+
+.mb-customer .ant-form-item-label > label,
+.mb-portal .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mb-ink);
+}
+
+/* Oversized currency field on the deposit / transfer forms. */
+.mb-customer .mb-amount .ant-input-number-input,
+.mb-portal .mb-amount .ant-input-number-input {
+  height: 50px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mb-ink);
+}
+
+.mb-customer .mb-amount .ant-input-number-prefix,
+.mb-portal .mb-amount .ant-input-number-prefix {
+  font-size: 20px;
+  color: var(--mb-muted);
+  margin-inline-end: 6px;
+}
+
+/* Segmented status filter → pill group with a gradient thumb. */
+.mb-customer .ant-segmented {
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-border);
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.mb-customer .ant-segmented .ant-segmented-item-label {
+  font-size: 13px;
+  color: var(--mb-ink-soft);
+  padding: 3px 14px;
+}
+
+.mb-customer .ant-segmented .ant-segmented-thumb,
+.mb-customer .ant-segmented .ant-segmented-item-selected {
+  background: var(--mb-gradient);
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+.mb-customer .ant-segmented .ant-segmented-item-selected .ant-segmented-item-label {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Pagination → rounded squares, gradient on the current page. */
+.mb-customer .ant-pagination .ant-pagination-item,
+.mb-customer .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.mb-customer .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+  border-radius: 9px;
+  border: 1px solid var(--mb-border);
+  background: var(--mb-surface);
+}
+
+.mb-customer .ant-pagination .ant-pagination-item-active {
+  background: var(--mb-gradient);
+  border-color: transparent;
+}
+
+.mb-customer .ant-pagination .ant-pagination-item-active a {
+  color: #fff;
+}
+
+/* Modals & drawers (5e–5g). */
+.mb-portal .ant-modal-mask {
+  background: rgba(26, 26, 46, 0.5);
+}
+
+.mb-portal .ant-modal-content {
+  border-radius: 20px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 30px 60px -12px rgba(26, 26, 46, 0.4);
+}
+
+.mb-portal .ant-modal-header {
+  padding: 22px 24px 0;
+  margin: 0;
+  border-radius: 0;
+}
+
+.mb-portal .ant-modal-body {
+  padding: 20px 24px;
+}
+
+.mb-portal .ant-modal-footer {
+  padding: 0 24px 24px;
+  margin: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.mb-portal .ant-modal-footer > .ant-btn {
+  flex: 1;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  margin-inline-start: 0 !important;
+}
+
+.mb-portal .ant-modal-footer > .ant-btn-primary {
+  flex: 1.4;
+  font-weight: 700;
+  background: var(--mb-gradient);
+  border: none;
+  box-shadow: var(--mb-cta-shadow);
+}
+
+.mb-portal .ant-modal-close {
+  top: 22px;
+  inset-inline-end: 20px;
+  color: var(--mb-faint);
+}
+
+.mb-portal .ant-drawer-header {
+  border-bottom: 1px solid var(--mb-border);
+  padding: 18px 22px;
+}
+
+/* Close control belongs on the trailing edge (design 5g), not the leading one. */
+.mb-portal .ant-drawer-header-title {
+  flex-direction: row-reverse;
+}
+
+.mb-portal .ant-drawer-header-title .ant-drawer-close {
+  margin-inline: 12px 0;
+  align-self: flex-start;
+  color: var(--mb-faint);
+}
+
+.mb-portal .ant-drawer-body {
+  background: var(--mb-canvas);
+  padding: 0;
+}
+
+/* Let the thread's scroll area actually flex inside <Spin>'s wrapper divs. */
+.mb-thread-spin,
+.mb-thread-spin > .ant-spin-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Step-up OTP boxes (design 5f). */
+.mb-portal .ant-otp {
+  gap: 10px;
+}
+
+.mb-portal .ant-otp .ant-otp-input {
+  width: 44px !important;
+  height: 52px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--mb-border) !important;
+  background: var(--mb-surface) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: var(--mb-ink) !important;
+  text-align: center;
+}
+
+.mb-portal .ant-otp .ant-otp-input:focus {
+  border-color: var(--mb-brand) !important;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12) !important;
+}
+
+/* ───────────────────────── Responsive ───────────────────────── */
+
+@media (max-width: 767px) {
+  .mb-content {
+    padding: 16px 16px 88px;
+  }
+
+  /* The mobile top bar already names these screens (designs 5a–5b). */
+  .mb-h1--redundant {
+    display: none;
+  }
+
+  /* Let the status filter scroll rather than squeezing labels to ellipses. */
+  .mb-customer .ant-segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mb-customer .ant-segmented::-webkit-scrollbar {
+    display: none;
+  }
+}

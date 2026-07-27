@@ -1,15 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  Alert,
-  Card,
-  Form,
-  InputNumber,
-  message,
-  Modal,
-  Space,
-  Tag,
-  Typography,
-} from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Form, InputNumber, Modal, message } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import {
   createIdempotencyKey,
@@ -18,63 +8,31 @@ import {
   isStepUpRequired,
   transactionService,
 } from '../../services/transactionService';
-import type { Account, TransactionResult } from '../../services/transactionService';
+import type {
+  Account,
+  AccountLimits,
+  Transaction,
+  TransactionResult,
+} from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
 import { AccountCard } from '../../components/AccountCard';
+import { AccountLimitsCard } from '../../components/AccountLimitsCard';
 import { TransactionReceipt } from '../../components/TransactionReceipt';
 import { StepUpOtpModal } from '../../components/StepUpOtpModal';
 import { formatCurrency } from '../../components/transactionHelpers';
-
-const { Title, Text } = Typography;
+import { AmountChips, HeroButton, IconTile, StatTile } from '../../components/customer/primitives';
+import { summarizeMonth } from '../../utils/activitySummary';
+import { mb } from '../../theme/customer';
 
 type ActionKind = 'deposit' | 'withdraw';
 
-const presetAmounts = [50, 100, 200, 500];
+const SUMMARY_WINDOW = 100;
 
-interface ActionTileProps {
-  icon: React.ReactNode;
-  label: string;
-  hint: string;
-  accent: string;
-  onClick: () => void;
-}
-
-const ActionTile: React.FC<ActionTileProps> = ({ icon, label, hint, accent, onClick }) => (
-  <Card
-    hoverable
-    onClick={onClick}
-    styles={{ body: { padding: 18, display: 'flex', alignItems: 'center', gap: 14 } }}
-    style={{ flex: 1, minWidth: 160 }}
-  >
-    <div
-      style={{
-        width: 46,
-        height: 46,
-        borderRadius: 12,
-        background: `${accent}1a`,
-        color: accent,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 20,
-        flexShrink: 0,
-      }}
-    >
-      {icon}
-    </div>
-    <div>
-      <Text strong style={{ display: 'block', fontSize: 15 }}>
-        {label}
-      </Text>
-      <Text type="secondary" style={{ fontSize: 12 }}>
-        {hint}
-      </Text>
-    </div>
-  </Card>
-);
-
+/** My Account — deposit & withdraw (design 4a, modal 5e). */
 export const Accounts: React.FC = () => {
   const [account, setAccount] = useState<Account | undefined>();
+  const [limits, setLimits] = useState<AccountLimits | undefined>();
+  const [history, setHistory] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
   const [action, setAction] = useState<ActionKind | undefined>();
@@ -87,13 +45,21 @@ export const Accounts: React.FC = () => {
   const [stepUpError, setStepUpError] = useState<string | undefined>();
   const [stepUpSubmitting, setStepUpSubmitting] = useState(false);
   const [form] = Form.useForm<{ amount: number }>();
+  const amount = Form.useWatch('amount', form);
 
   const loadAccount = useCallback(async () => {
     setLoading(true);
     setError(undefined);
 
     try {
-      setAccount(await transactionService.getAccount());
+      const [accountData, limitsData, list] = await Promise.all([
+        transactionService.getAccount(),
+        transactionService.getLimits().catch(() => undefined),
+        transactionService.listTransactions({ limit: SUMMARY_WINDOW }).catch(() => undefined),
+      ]);
+      setAccount(accountData);
+      setLimits(limitsData);
+      setHistory(list?.data ?? []);
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to load your account details.'));
     } finally {
@@ -104,6 +70,13 @@ export const Accounts: React.FC = () => {
   useEffect(() => {
     loadAccount();
   }, [loadAccount]);
+
+  const month = useMemo(() => summarizeMonth(history), [history]);
+
+  // Before the user does anything, the receipt card shows their latest
+  // transaction (design 4a's "Last deposit · successful").
+  const shownReceipt: TransactionResult | undefined =
+    receipt ?? (history[0] ? { transaction: history[0], replayed: false } : undefined);
 
   const openAction = (kind: ActionKind) => {
     form.resetFields();
@@ -215,47 +188,101 @@ export const Accounts: React.FC = () => {
     }
   };
 
+  const isDeposit = action === 'deposit';
+  const actionLabel = isDeposit ? 'Deposit' : 'Withdraw';
+
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      <Title level={2} style={{ marginBottom: 20 }}>
+    <div style={{ maxWidth: 860, margin: '0 auto' }}>
+      <h1 className="mb-h1 mb-h1--redundant" style={{ marginBottom: 18 }}>
         My Account
-      </Title>
+      </h1>
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 20 }} />}
 
-      <AccountCard account={account} loading={loading} />
+      <div className="mb-split">
+        <div style={{ flex: 1.5, minWidth: 0 }}>
+          <AccountCard
+            account={account}
+            loading={loading}
+            actions={
+              <>
+                <HeroButton solidColor={mb.pos} onClick={() => openAction('deposit')}>
+                  <ArrowDownOutlined /> Deposit
+                </HeroButton>
+                <HeroButton variant="ghost" onClick={() => openAction('withdraw')}>
+                  <ArrowUpOutlined /> Withdraw
+                </HeroButton>
+              </>
+            }
+          />
+        </div>
 
-      <div style={{ display: 'flex', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
-        <ActionTile
-          icon={<ArrowDownOutlined />}
-          label="Deposit"
-          hint="Add money to your account"
-          accent="#3f8600"
-          onClick={() => openAction('deposit')}
-        />
-        <ActionTile
-          icon={<ArrowUpOutlined />}
-          label="Withdraw"
-          hint="Take money out"
-          accent="#cf1322"
-          onClick={() => openAction('withdraw')}
-        />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+          <StatTile
+            label={`Money in · ${month.monthLabel}`}
+            value={formatCurrency(month.credit)}
+            icon={<ArrowDownOutlined style={{ fontSize: 12 }} />}
+            iconVariant="positive"
+          />
+          <StatTile
+            label={`Money out · ${month.monthLabel}`}
+            value={formatCurrency(month.debit)}
+            icon={<ArrowUpOutlined style={{ fontSize: 12 }} />}
+            iconVariant="negative"
+          />
+        </div>
       </div>
 
-      {receipt && (
-        <TransactionReceipt
-          result={receipt}
-          fallbackType={receiptKind === 'deposit' ? 'Deposit' : 'Withdrawal'}
-        />
-      )}
+      <div className="mb-split" style={{ marginTop: 20 }}>
+        {limits && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <AccountLimitsCard limits={limits} />
+          </div>
+        )}
+        {shownReceipt && (
+          <div style={{ flex: 1.3, minWidth: 0 }}>
+            <TransactionReceipt
+              result={shownReceipt}
+              fallbackType={
+                receiptKind ? (receiptKind === 'deposit' ? 'Deposit' : 'Withdrawal') : undefined
+              }
+            />
+          </div>
+        )}
+      </div>
 
+      {/* Deposit / withdraw (design 5e) */}
       <Modal
-        title={action === 'deposit' ? 'Deposit Funds' : 'Withdraw Funds'}
+        rootClassName="mb-portal"
+        title={
+          <span
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 17,
+              fontWeight: 700,
+              color: mb.ink,
+            }}
+          >
+            <IconTile variant={isDeposit ? 'positive' : 'negative'} size={32} radius={10}>
+              {isDeposit ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
+            </IconTile>
+            {actionLabel} Funds
+          </span>
+        }
         open={action !== undefined}
         onOk={handleSubmit}
         onCancel={closeAction}
         confirmLoading={submitting}
-        okText={action === 'deposit' ? 'Deposit' : 'Withdraw'}
+        okText={
+          typeof amount === 'number' && amount > 0
+            ? `${actionLabel} ${formatCurrency(amount)}`
+            : actionLabel
+        }
+        cancelText="Cancel"
+        width={420}
+        centered
         maskClosable={false}
         destroyOnClose
       >
@@ -274,28 +301,20 @@ export const Accounts: React.FC = () => {
             ]}
           >
             <InputNumber
+              className="mb-amount"
               style={{ width: '100%' }}
               min={0}
               step={10}
               prefix="$"
               placeholder="0.00"
-              size="large"
               autoFocus
             />
           </Form.Item>
 
-          <Space wrap>
-            {presetAmounts.map((amount) => (
-              <Tag.CheckableTag
-                key={amount}
-                checked={false}
-                onChange={() => form.setFieldsValue({ amount })}
-                style={{ border: '1px solid #d9d9d9', padding: '4px 14px', fontSize: 14 }}
-              >
-                ${amount}
-              </Tag.CheckableTag>
-            ))}
-          </Space>
+          <AmountChips
+            value={typeof amount === 'number' ? amount : undefined}
+            onSelect={(next) => form.setFieldsValue({ amount: next })}
+          />
         </Form>
       </Modal>
 

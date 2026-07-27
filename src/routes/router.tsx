@@ -24,6 +24,8 @@ import { ManagerLogin } from '../pages/auth/ManagerLogin';
 import { VerifyOtp } from '../pages/auth/VerifyOtp';
 import { ForgotPassword } from '../pages/auth/ForgotPassword';
 import { Landing } from '../pages/Landing';
+import { Terms } from '../pages/Terms';
+import { Privacy } from '../pages/Privacy';
 import { MaintenanceGate } from '../components/MaintenanceGate';
 import { useAppStore } from '../store/useAppStore';
 
@@ -56,6 +58,19 @@ const indexRoute = createRoute({
   component: Landing,
 });
 
+// Legal pages — public, reachable while signed in or out.
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/terms',
+  component: Terms,
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: Privacy,
+});
+
 // Auth Routes
 const authRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -67,6 +82,11 @@ const loginRoute = createRoute({
   getParentRoute: () => authRoute,
   path: '/login',
   component: Login,
+  // `?tab=register` opens the sign-up form directly — the landing page's
+  // "Open account" CTAs link straight to it. Optional, so plain
+  // `navigate({ to: '/login' })` still lands on Sign In.
+  validateSearch: (search: Record<string, unknown>): { tab?: 'register' } =>
+    search.tab === 'register' ? { tab: 'register' } : {},
 });
 
 const managerLoginRoute = createRoute({
@@ -221,6 +241,8 @@ const customerSupportRoute = createRoute({
 // Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  termsRoute,
+  privacyRoute,
   authRoute.addChildren([loginRoute, managerLoginRoute, verifyOtpRoute, forgotPasswordRoute]),
   managerRoute.addChildren([managerDashboardRoute, manageUsersRoute, manageBranchesRoute, accountTiersRoute, manageCustomersRoute, pendingCustomersRoute, manageTransactionsRoute, securityAlertsRoute, auditLogsRoute, reportsRoute, managerSupportRoute, systemSettingsRoute]),
   customerRoute.addChildren([

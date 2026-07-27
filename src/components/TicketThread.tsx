@@ -2,8 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Empty, Input, Spin, Typography } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
 import type { SenderRole, TicketMessage } from '../services/supportService';
+import { mb } from '../theme/customer';
 
 const { Text } = Typography;
+
+/**
+ * `customer` is the 3b conversation drawer (design 5g) — gradient own-bubbles
+ * on the #f4f5f9 canvas with a white composer bar. `default` is the original
+ * look, still used by the manager console.
+ */
+type ThreadVariant = 'default' | 'customer';
 
 interface TicketThreadProps {
   messages: TicketMessage[];
@@ -14,15 +22,40 @@ interface TicketThreadProps {
   /** When true the reply box is hidden (e.g. the ticket is resolved/closed). */
   disabled?: boolean;
   disabledHint?: string;
+  variant?: ThreadVariant;
   onSend: (text: string) => void | Promise<void>;
 }
 
-const bubbleColors: Record<'own' | 'other', { bg: string; color: string }> = {
-  own: { bg: '#1677ff', color: '#fff' },
-  other: { bg: '#f0f0f0', color: 'rgba(0,0,0,0.88)' },
-};
-
 const roleLabel = (role: SenderRole): string => (role === 'staff' ? 'Support' : 'Customer');
+
+const bubbleStyle = (
+  variant: ThreadVariant,
+  isOwn: boolean,
+): React.CSSProperties => {
+  if (variant !== 'customer') {
+    return {
+      background: isOwn ? '#1677ff' : '#f0f0f0',
+      color: isOwn ? '#fff' : 'rgba(0,0,0,0.88)',
+      padding: '8px 12px',
+      borderRadius: 10,
+    };
+  }
+
+  return isOwn
+    ? {
+        background: mb.gradient,
+        color: '#fff',
+        padding: '11px 14px',
+        borderRadius: '16px 16px 4px 16px',
+      }
+    : {
+        background: mb.surface,
+        color: mb.ink,
+        padding: '11px 14px',
+        borderRadius: '16px 16px 16px 4px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+      };
+};
 
 export const TicketThread: React.FC<TicketThreadProps> = ({
   messages,
@@ -31,10 +64,12 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
   sending,
   disabled,
   disabledHint,
+  variant = 'default',
   onSend,
 }) => {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const isCustomer = variant === 'customer';
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -50,16 +85,16 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Spin spinning={Boolean(loading)}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <Spin spinning={Boolean(loading)} wrapperClassName="mb-thread-spin">
         <div
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '8px 4px',
+            padding: isCustomer ? '20px 22px' : '8px 4px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
+            gap: isCustomer ? 14 : 12,
             minHeight: 200,
           }}
         >
@@ -68,20 +103,16 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
           ) : (
             messages.map((msg) => {
               const isOwn = msg.senderRole === viewerRole;
-              const palette = bubbleColors[isOwn ? 'own' : 'other'];
               return (
                 <div
                   key={msg.id}
-                  style={{
-                    alignSelf: isOwn ? 'flex-end' : 'flex-start',
-                    maxWidth: '78%',
-                  }}
+                  style={{ alignSelf: isOwn ? 'flex-end' : 'flex-start', maxWidth: '78%' }}
                 >
                   <div
                     style={{
-                      fontSize: 12,
-                      color: 'rgba(0,0,0,0.45)',
-                      marginBottom: 2,
+                      fontSize: isCustomer ? 11 : 12,
+                      color: isCustomer ? mb.muted : 'rgba(0,0,0,0.45)',
+                      marginBottom: 4,
                       textAlign: isOwn ? 'right' : 'left',
                     }}
                   >
@@ -90,10 +121,9 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
                   </div>
                   <div
                     style={{
-                      background: palette.bg,
-                      color: palette.color,
-                      padding: '8px 12px',
-                      borderRadius: 10,
+                      ...bubbleStyle(variant, isOwn),
+                      fontSize: 14,
+                      lineHeight: 1.5,
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word',
                     }}
@@ -108,15 +138,29 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
         </div>
       </Spin>
 
-      <div style={{ marginTop: 12 }}>
+      <div
+        style={
+          isCustomer
+            ? {
+                background: mb.surface,
+                borderTop: `1px solid ${mb.border}`,
+                padding: '14px 18px',
+              }
+            : { marginTop: 12 }
+        }
+      >
         {disabled ? (
           <Text type="secondary">{disabledHint ?? 'This ticket is closed.'}</Text>
         ) : (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
             <Input.TextArea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Type your message… (Enter to send, Shift+Enter for a new line)"
+              placeholder={
+                isCustomer
+                  ? 'Type your message…'
+                  : 'Type your message… (Enter to send, Shift+Enter for a new line)'
+              }
               autoSize={{ minRows: 1, maxRows: 4 }}
               maxLength={5000}
               onPressEnter={(e) => {
@@ -132,8 +176,21 @@ export const TicketThread: React.FC<TicketThreadProps> = ({
               loading={sending}
               disabled={!draft.trim()}
               onClick={handleSend}
+              style={
+                isCustomer
+                  ? {
+                      width: 46,
+                      height: 46,
+                      flexShrink: 0,
+                      border: 'none',
+                      borderRadius: 14,
+                      background: mb.gradient,
+                      boxShadow: mb.ctaShadow,
+                    }
+                  : undefined
+              }
             >
-              Send
+              {isCustomer ? undefined : 'Send'}
             </Button>
           </div>
         )}

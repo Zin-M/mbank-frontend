@@ -1,0 +1,1011 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   MBank public marketing pages — from `MBank Landing.dc.html` and
+   `MBank Terms.dc.html`. Both share the `.mb-landing` surface and `lp-*`
+   classes; the legal-page pieces live at the bottom of this file.
+
+   Sora for display type, Inter for body, on a white canvas with the purple
+   brand gradient. Everything is scoped under .mb-landing so it can't leak
+   into the app shell (and so it can override index.css's global h1/h2).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.mb-landing {
+  --lp-brand: #667eea;
+  --lp-brand-deep: #764ba2;
+  --lp-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+  --lp-ink: #1a1a2e;
+  --lp-body: #5a5a72;
+  --lp-muted: #8a8aa0;
+  --lp-faint: #a4a4b8;
+  --lp-line: #eef0f5;
+  --lp-tint: #f2f0fb;
+  --lp-alt: #f7f8fc;
+  --lp-night: #12121f;
+
+  --lp-sora: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  /* `clip`, not `hidden`: `overflow-x: hidden` forces overflow-y to `auto`,
+     which turns this element into a scroll container and breaks the sticky
+     nav. `clip` trims the bleeding hero orbs without that side effect. */
+  overflow-x: clip;
+  background: #fff;
+  color: var(--lp-ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mb-landing *,
+.mb-landing *::before,
+.mb-landing *::after {
+  box-sizing: border-box;
+}
+
+.mb-landing a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* index.css styles bare h1/h2 globally — reset that inside the page. */
+.mb-landing h1,
+.mb-landing h2,
+.mb-landing h3 {
+  font-family: var(--lp-sora);
+  color: var(--lp-ink);
+  margin: 0;
+}
+
+.mb-landing p {
+  margin: 0;
+}
+
+.lp-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* Clear the sticky nav when jumping to #features / #security. */
+.mb-landing [id] {
+  scroll-margin-top: 90px;
+}
+
+/* ───────────────────────────── Nav ───────────────────────────── */
+
+.lp-nav {
+  height: 74px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 40px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-right: 30px;
+  flex-shrink: 0;
+}
+
+.lp-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--lp-gradient);
+  color: #fff;
+  font-family: var(--lp-sora);
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lp-wordmark span {
+  font-family: var(--lp-sora);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.lp-nav-links {
+  display: flex;
+  gap: 30px;
+  flex: 1;
+}
+
+.lp-nav-link {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--lp-body);
+  transition: color 0.15s ease;
+}
+
+.lp-nav-link:hover {
+  color: var(--lp-brand-deep);
+}
+
+.lp-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+/* ──────────────────────────── Buttons ──────────────────────────── */
+
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.lp-btn:hover {
+  transform: translateY(-1px);
+}
+
+.lp-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--lp-ink);
+}
+
+.lp-link-btn:hover {
+  color: var(--lp-brand-deep);
+}
+
+.lp-btn--primary {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--lp-gradient);
+  padding: 10px 20px;
+  border-radius: 11px;
+  box-shadow: 0 6px 16px rgba(118, 75, 162, 0.28);
+}
+
+.lp-btn--hero {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--lp-gradient);
+  padding: 15px 30px;
+  border-radius: 13px;
+  box-shadow: 0 10px 26px rgba(118, 75, 162, 0.3);
+}
+
+.lp-btn--outline {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--lp-ink);
+  background: #fff;
+  padding: 15px 26px;
+  border-radius: 13px;
+  border: 1px solid #e3e5ee;
+}
+
+.lp-btn--outline:hover {
+  border-color: var(--lp-brand);
+  color: var(--lp-brand-deep);
+}
+
+.lp-btn--light {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lp-brand-deep);
+  background: #fff;
+  padding: 16px 38px;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+/* ───────────────────────────── Hero ───────────────────────────── */
+
+.lp-hero {
+  position: relative;
+  padding: 96px 40px 90px;
+}
+
+/* Soft brand glows behind the hero. */
+.lp-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.lp-orb--right {
+  top: -140px;
+  right: -120px;
+  width: 560px;
+  height: 560px;
+  background: radial-gradient(circle, rgba(118, 75, 162, 0.16), transparent 68%);
+}
+
+.lp-orb--left {
+  top: 120px;
+  left: -160px;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(102, 126, 234, 0.14), transparent 68%);
+}
+
+.lp-hero-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 56px;
+  align-items: center;
+  position: relative;
+}
+
+.lp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--lp-tint);
+  color: var(--lp-brand-deep);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 100px;
+  margin-bottom: 24px;
+}
+
+.lp-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lp-h1 {
+  font-size: clamp(38px, 5.2vw, 58px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  margin: 0 0 22px !important;
+}
+
+.lp-h2 {
+  font-size: clamp(30px, 3.6vw, 40px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin: 0 0 16px !important;
+}
+
+/* Scoped so it outranks the `.mb-landing p` reset above. */
+.mb-landing .lp-lead {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--lp-body);
+  margin: 0 0 34px;
+  max-width: 520px;
+}
+
+.lp-hero-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.lp-stats {
+  display: flex;
+  gap: 30px;
+  margin-top: 44px;
+  flex-wrap: wrap;
+}
+
+.lp-stat-value {
+  font-family: var(--lp-sora);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.lp-stat-label {
+  font-size: 13.5px;
+  color: var(--lp-muted);
+  margin-top: 2px;
+}
+
+/* ────────────────────────── Phone mock ────────────────────────── */
+
+.lp-phone-wrap {
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+.lp-phone {
+  width: 290px;
+  height: 590px;
+  border-radius: 44px;
+  background: var(--lp-night);
+  padding: 12px;
+  box-shadow: 0 40px 80px rgba(30, 20, 60, 0.35);
+  animation: lpFloaty 6s ease-in-out infinite;
+}
+
+@keyframes lpFloaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-phone {
+    animation: none;
+  }
+
+  .lp-btn:hover {
+    transform: none;
+  }
+}
+
+.lp-phone-screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  background: #f4f5f9;
+  overflow: hidden;
+  position: relative;
+}
+
+.lp-phone-head {
+  height: 112px;
+  background: var(--lp-gradient);
+  padding: 22px 20px 0;
+  color: #fff;
+}
+
+.lp-phone-tile {
+  flex: 1;
+  background: #fff;
+  border-radius: 14px;
+  padding: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+
+.lp-phone-card {
+  background: #fff;
+  border-radius: 16px;
+  margin-top: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+/* ─────────────────────────── Logo strip ─────────────────────────── */
+
+.lp-strip {
+  padding: 0 40px 84px;
+}
+
+.lp-strip-label {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--lp-faint);
+  text-transform: uppercase;
+  margin-bottom: 22px;
+}
+
+.lp-strip-logos {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  flex-wrap: wrap;
+  opacity: 0.5;
+  font-family: var(--lp-sora);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--lp-body);
+}
+
+/* ──────────────────────────── Sections ──────────────────────────── */
+
+.lp-section {
+  padding: 92px 40px;
+}
+
+.lp-section--alt {
+  background: var(--lp-alt);
+}
+
+.lp-section-head {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto 56px;
+}
+
+.lp-eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--lp-brand-deep);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.lp-section-head p {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--lp-body);
+}
+
+/* Features */
+
+.lp-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+
+.lp-card {
+  background: #fff;
+  border-radius: 18px;
+  padding: 28px;
+  border: 1px solid var(--lp-line);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lp-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(30, 20, 60, 0.08);
+}
+
+.lp-card-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 18px;
+}
+
+.lp-card-title {
+  font-family: var(--lp-sora);
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+.lp-card-desc {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--lp-body);
+}
+
+/* Security */
+
+.lp-security {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: center;
+}
+
+.lp-security-panel {
+  border-radius: 24px;
+  background: var(--lp-gradient);
+  padding: 52px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.lp-security-panel h3 {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 14px;
+  color: #fff;
+}
+
+.lp-security-list {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.lp-security-item {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.lp-security-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--lp-tint);
+  color: var(--lp-brand-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* CTA */
+
+.lp-cta-wrap {
+  padding: 0 40px 96px;
+}
+
+.lp-cta {
+  border-radius: 28px;
+  background: var(--lp-gradient);
+  padding: 72px 48px;
+  text-align: center;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.lp-cta h2 {
+  font-size: clamp(32px, 4.2vw, 44px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin: 0 0 16px !important;
+  color: #fff;
+  position: relative;
+}
+
+.lp-cta p {
+  font-size: 18px;
+  line-height: 1.6;
+  opacity: 0.92;
+  max-width: 520px;
+  margin: 0 auto 34px;
+  position: relative;
+}
+
+.lp-blob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* ──────────────────────────── Footer ──────────────────────────── */
+
+.lp-footer {
+  background: var(--lp-night);
+  color: #c8c8d8;
+  padding: 60px 40px 40px;
+  margin-top: auto;
+}
+
+.lp-footer-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 40px;
+}
+
+.lp-footer-blurb {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--lp-muted);
+  max-width: 260px;
+}
+
+.lp-footer-head {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 16px;
+}
+
+.lp-footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.lp-footer-link {
+  font-size: 14px;
+  color: var(--lp-muted);
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+/* Only the wired links get a hover affordance — the rest are plain labels
+   until their destinations exist. */
+a.lp-footer-link:hover,
+button.lp-footer-link:hover {
+  color: #fff;
+}
+
+.lp-footer-bottom {
+  max-width: 1120px;
+  margin: 40px auto 0;
+  padding-top: 26px;
+  border-top: 1px solid #26263a;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #6a6a80;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.lp-footer-bottom button,
+.lp-footer-bottom a {
+  color: #6a6a80;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp-footer-bottom button:hover,
+.lp-footer-bottom a:hover {
+  color: #c8c8d8;
+}
+
+/* ───────────────────── Legal pages (Terms, Privacy) ───────────────────── */
+
+.lp-legal-head {
+  padding: 64px 40px 36px;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-legal-head h1 {
+  font-size: clamp(34px, 4.4vw, 46px);
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  margin: 0 0 12px !important;
+}
+
+.lp-legal-meta {
+  font-size: 15px;
+  color: var(--lp-muted);
+}
+
+.lp-legal-body {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 48px 40px 40px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.lp-toc {
+  position: sticky;
+  top: 98px;
+}
+
+.lp-toc-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--lp-faint);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.lp-toc-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lp-toc-link {
+  font-size: 13.5px;
+  color: var(--lp-body);
+  padding: 7px 12px;
+  border-radius: 9px;
+  border-left: 2px solid var(--lp-line);
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.lp-toc-link:hover {
+  color: var(--lp-brand-deep);
+  background: var(--lp-tint);
+  border-left-color: var(--lp-brand-deep);
+}
+
+.lp-article {
+  max-width: 660px;
+}
+
+.mb-landing .lp-article-intro {
+  font-size: 16px;
+  line-height: 1.75;
+  color: #3a3a52;
+  margin: 0 0 36px;
+}
+
+.lp-legal-section {
+  margin-bottom: 40px;
+}
+
+.lp-legal-section h2 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0 0 16px !important;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lp-legal-num {
+  font-size: 14px;
+  color: var(--lp-brand-deep);
+  font-weight: 700;
+}
+
+.lp-legal-section p {
+  font-size: 15px;
+  line-height: 1.75;
+  color: #3a3a52;
+  margin: 0 0 14px;
+}
+
+.lp-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.lp-bullet {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #3a3a52;
+}
+
+.lp-bullet::before {
+  content: '•';
+  color: var(--lp-brand-deep);
+  font-weight: 700;
+  flex: none;
+  margin-top: 1px;
+}
+
+.lp-callout {
+  border-radius: 16px;
+  background: var(--lp-alt);
+  border: 1px solid var(--lp-line);
+  padding: 24px 26px;
+  margin-top: 8px;
+}
+
+.lp-callout-title {
+  font-family: var(--lp-sora);
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.lp-callout p {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--lp-body);
+}
+
+.lp-callout a {
+  color: var(--lp-brand);
+}
+
+.lp-callout a:hover {
+  color: var(--lp-brand-deep);
+}
+
+/* Slim footer used by the legal pages. */
+.lp-footer--slim {
+  padding: 44px 40px;
+  margin-top: 40px;
+}
+
+.lp-footer-slim-row {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.lp-footer-legal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #6a6a80;
+  flex-wrap: wrap;
+}
+
+.lp-footer-legal a,
+.lp-footer-legal button {
+  color: var(--lp-muted);
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp-footer-legal a:hover,
+.lp-footer-legal button:hover {
+  color: #fff;
+}
+
+/* The page you're already on. */
+.lp-footer-legal .is-current {
+  color: #fff;
+}
+
+/* ─────────────────────────── Responsive ─────────────────────────── */
+
+@media (max-width: 1000px) {
+  .lp-hero-grid,
+  .lp-security {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+
+  .lp-lead {
+    max-width: none;
+  }
+
+  .lp-features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .lp-footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lp-security-panel {
+    padding: 40px;
+  }
+
+  /* The contents list stops being a sidebar and just leads the article. */
+  .lp-legal-body {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .lp-toc {
+    position: static;
+  }
+
+  .lp-toc-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .lp-toc-link {
+    border-left: none;
+    border: 1px solid var(--lp-line);
+  }
+
+  .lp-article {
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-nav {
+    padding: 0 20px;
+  }
+
+  .lp-nav-links {
+    display: none;
+  }
+
+  .lp-wordmark {
+    margin-right: 0;
+  }
+
+  .lp-hero {
+    padding: 56px 20px 64px;
+  }
+
+  .lp-strip,
+  .lp-cta-wrap {
+    padding-inline: 20px;
+  }
+
+  .lp-section {
+    padding: 64px 20px;
+  }
+
+  .lp-features {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-footer {
+    padding: 48px 20px 32px;
+  }
+
+  .lp-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .lp-cta {
+    padding: 52px 24px;
+  }
+
+  .lp-strip-logos {
+    gap: 26px;
+    font-size: 17px;
+  }
+
+  .lp-stats {
+    gap: 22px;
+  }
+
+  .lp-legal-head {
+    padding: 44px 20px 28px;
+  }
+
+  /* Headings wrap at this width; the design's centre-alignment would leave the
+     section number floating beside the second line. Desktop keeps `center`. */
+  .lp-legal-section h2 {
+    align-items: baseline;
+  }
+
+  .lp-legal-body {
+    padding: 32px 20px;
+  }
+
+  .lp-footer--slim {
+    padding: 36px 20px;
+  }
+}
+
+@media (max-width: 380px) {
+  .lp-phone {
+    width: 100%;
+    max-width: 290px;
+  }
+}

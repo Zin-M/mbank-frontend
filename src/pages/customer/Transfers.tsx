@@ -1,16 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  InputNumber,
-  message,
-  Space,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, Button, Form, Input, InputNumber, message } from 'antd';
 import { SendOutlined, UserOutlined } from '@ant-design/icons';
 import {
   createIdempotencyKey,
@@ -21,17 +10,16 @@ import {
 } from '../../services/transactionService';
 import type { Account, TransactionResult } from '../../services/transactionService';
 import { getErrorMessage } from '../../services/apiResponseUtils';
-import { AccountCard } from '../../components/AccountCard';
 import { TransactionReceipt } from '../../components/TransactionReceipt';
 import { StepUpOtpModal } from '../../components/StepUpOtpModal';
 import { BeneficiaryPicker } from '../../components/BeneficiaryPicker';
 import { formatCurrency } from '../../components/transactionHelpers';
+import { AmountChips } from '../../components/customer/primitives';
+import { mb } from '../../theme/customer';
 
-const { Title } = Typography;
-
-const brandGradient = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
-
-const presetAmounts = [50, 100, 200, 500];
+// Groups the account number into blocks of four, card-number style.
+const formatAccountNumber = (value?: string): string =>
+  value ? value.replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim() : '—';
 
 type TransferForm = {
   toAccountNumber: string;
@@ -46,6 +34,7 @@ type PendingStepUp = {
   idempotencyKey: string;
 };
 
+/** Send Money — transfers (design 4b). */
 export const Transfers: React.FC = () => {
   const [account, setAccount] = useState<Account | undefined>();
   const [loading, setLoading] = useState(true);
@@ -56,6 +45,8 @@ export const Transfers: React.FC = () => {
   const [stepUpError, setStepUpError] = useState<string | undefined>();
   const [stepUpSubmitting, setStepUpSubmitting] = useState(false);
   const [form] = Form.useForm<TransferForm>();
+  const amount = Form.useWatch('amount', form);
+  const recipient = Form.useWatch('toAccountNumber', form);
 
   const loadAccount = useCallback(async () => {
     setLoading(true);
@@ -171,93 +162,113 @@ export const Transfers: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      <Title level={2} style={{ marginBottom: 20 }}>
+    <div style={{ maxWidth: 860, margin: '0 auto' }}>
+      <h1 className="mb-h1 mb-h1--redundant" style={{ marginBottom: 6 }}>
         Send Money
-      </Title>
+      </h1>
+      <div className="mb-sub" style={{ marginBottom: 18 }}>
+        Available balance{' '}
+        <span style={{ color: mb.ink, fontWeight: 600 }}>
+          {loading && !account ? '…' : account ? formatCurrency(account.balance) : '—'}
+        </span>{' '}
+        · from {formatAccountNumber(account?.accountNumber)}
+      </div>
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 20 }} />}
 
-      <AccountCard account={account} loading={loading} />
-
-      <Card style={{ marginTop: 20 }} styles={{ body: { padding: 24 } }}>
-        <Form form={form} layout="vertical" requiredMark={false} onFinish={handleSubmit}>
-          <Form.Item
-            name="toAccountNumber"
-            label="Send to"
-            rules={[{ required: true, message: 'Please enter the recipient account number.' }]}
-          >
-            <Input
-              size="large"
-              prefix={<UserOutlined style={{ color: 'rgba(0,0,0,0.35)' }} />}
-              placeholder="Recipient account number"
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="amount"
-            label="Amount"
-            rules={[
-              { required: true, message: 'Please enter an amount.' },
-              {
-                validator: (_, value) =>
-                  typeof value === 'number' && value > 0
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('Amount must be greater than 0.')),
-              },
-            ]}
-          >
-            <InputNumber
-              style={{ width: '100%' }}
-              size="large"
-              min={0}
-              step={10}
-              prefix="$"
-              placeholder="0.00"
-            />
-          </Form.Item>
-
-          <Space wrap style={{ marginBottom: 20 }}>
-            {presetAmounts.map((amount) => (
-              <Tag.CheckableTag
-                key={amount}
-                checked={false}
-                onChange={() => form.setFieldsValue({ amount })}
-                style={{ border: '1px solid #d9d9d9', padding: '4px 14px', fontSize: 14 }}
-              >
-                ${amount}
-              </Tag.CheckableTag>
-            ))}
-          </Space>
-
-          <Form.Item style={{ marginBottom: 0 }}>
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={submitting}
-              block
-              size="large"
-              icon={<SendOutlined />}
-              style={{ background: brandGradient, border: 'none', height: 48, fontWeight: 600 }}
+      <div className="mb-split">
+        <div className="mb-card" style={{ flex: 1.4, minWidth: 0, padding: 24 }}>
+          <Form form={form} layout="vertical" requiredMark={false} onFinish={handleSubmit}>
+            <Form.Item
+              name="toAccountNumber"
+              label="Send to"
+              rules={[{ required: true, message: 'Please enter the recipient account number.' }]}
             >
-              Send Transfer
-            </Button>
-          </Form.Item>
-        </Form>
-      </Card>
+              <Input
+                size="large"
+                prefix={<UserOutlined style={{ color: mb.faint }} />}
+                placeholder="Recipient account number"
+              />
+            </Form.Item>
 
-      <BeneficiaryPicker
-        onSelect={(accountNumber) => {
-          form.setFieldsValue({ toAccountNumber: accountNumber });
-          message.success('Recipient filled in');
-        }}
-      />
+            <Form.Item
+              name="amount"
+              label="Amount"
+              style={{ marginBottom: 14 }}
+              rules={[
+                { required: true, message: 'Please enter an amount.' },
+                {
+                  validator: (_, value) =>
+                    typeof value === 'number' && value > 0
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('Amount must be greater than 0.')),
+                },
+              ]}
+            >
+              <InputNumber
+                className="mb-amount"
+                style={{ width: '100%' }}
+                min={0}
+                step={10}
+                prefix="$"
+                placeholder="0.00"
+              />
+            </Form.Item>
 
-      {receipt && <TransactionReceipt result={receipt} fallbackType="Transfer" />}
+            <div style={{ marginBottom: 22 }}>
+              <AmountChips
+                value={typeof amount === 'number' ? amount : undefined}
+                onSelect={(next) => form.setFieldsValue({ amount: next })}
+              />
+            </div>
+
+            <Form.Item style={{ marginBottom: 0 }}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={submitting}
+                block
+                icon={<SendOutlined />}
+                style={{
+                  height: 50,
+                  borderRadius: 14,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  border: 'none',
+                  background: mb.gradient,
+                  boxShadow: mb.ctaShadow,
+                }}
+              >
+                Send Transfer
+              </Button>
+            </Form.Item>
+          </Form>
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <BeneficiaryPicker
+            selected={recipient}
+            onSelect={(accountNumber) => {
+              form.setFieldsValue({ toAccountNumber: accountNumber });
+              message.success('Recipient filled in');
+            }}
+          />
+        </div>
+      </div>
+
+      {receipt && (
+        <div style={{ marginTop: 20 }}>
+          <TransactionReceipt result={receipt} fallbackType="Transfer" />
+        </div>
+      )}
 
       <StepUpOtpModal
         open={stepUp !== undefined}
-        description={stepUp ? `the transfer of ${formatCurrency(stepUp.amount)} to ${stepUp.toAccountNumber}` : undefined}
+        description={
+          stepUp
+            ? `the transfer of ${formatCurrency(stepUp.amount)} to ${stepUp.toAccountNumber}`
+            : undefined
+        }
         submitting={stepUpSubmitting}
         error={stepUpError}
         onSubmit={handleStepUpSubmit}

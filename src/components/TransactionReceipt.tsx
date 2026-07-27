@@ -1,20 +1,23 @@
-import { Alert, Card, Descriptions, Space, Typography, message } from 'antd';
-import { CheckCircleFilled, CopyOutlined } from '@ant-design/icons';
+import { message } from 'antd';
+import { CheckOutlined, CopyOutlined } from '@ant-design/icons';
 import type { TransactionResult } from '../services/transactionService';
-import {
-  formatCurrency,
-  TransactionStatusTag,
-  TransactionTypeTag,
-} from './transactionHelpers';
-
-const { Text } = Typography;
+import { formatCurrency } from './transactionHelpers';
+import { mb } from '../theme/customer';
+import { DetailRow, IconTile } from './customer/primitives';
 
 const formatDateTime = (value?: string): string => {
   if (!value) {
     return '—';
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
 };
 
 interface TransactionReceiptProps {
@@ -23,11 +26,17 @@ interface TransactionReceiptProps {
   fallbackType?: string;
 }
 
+/** Confirmation receipt card (design 4a). */
 export const TransactionReceipt: React.FC<TransactionReceiptProps> = ({
   result,
   fallbackType,
 }) => {
   const { transaction, balance, replayed } = result;
+
+  const label =
+    transaction?.type && transaction.type !== 'Unknown'
+      ? transaction.type.replace(/_/g, ' ')
+      : fallbackType ?? 'Transaction';
 
   const copyReference = (reference: string) => {
     navigator.clipboard
@@ -37,67 +46,48 @@ export const TransactionReceipt: React.FC<TransactionReceiptProps> = ({
   };
 
   return (
-    <Card
-      style={{ marginTop: 20, borderColor: '#b7eb8f' }}
-      styles={{ body: { padding: 20 } }}
-    >
-      <Space align="center" style={{ marginBottom: 16 }}>
-        <CheckCircleFilled style={{ color: '#52c41a', fontSize: 22 }} />
-        <Text strong style={{ fontSize: 16 }}>
-          {replayed ? 'Already processed' : 'Transaction successful'}
-        </Text>
-      </Space>
+    <div className="mb-card" style={{ height: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+        <IconTile variant="positive" size={28} radius={14}>
+          <CheckOutlined style={{ fontSize: 13 }} />
+        </IconTile>
+        <span className="mb-card-title">
+          {label} · {replayed ? 'already processed' : 'successful'}
+        </span>
+      </div>
 
       {replayed && (
-        <Alert
-          type="info"
-          showIcon
-          message="This request was already processed — showing the original result."
-          style={{ marginBottom: 16 }}
-        />
+        <div style={{ fontSize: 12, color: mb.muted, marginBottom: 10 }}>
+          This request was already processed — showing the original result.
+        </div>
       )}
 
-      <Descriptions column={1} size="small" bordered>
-        <Descriptions.Item label="Type">
-          {transaction?.type && transaction.type !== 'Unknown' ? (
-            <TransactionTypeTag type={transaction.type} />
-          ) : (
-            fallbackType ?? '—'
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="Amount">
-          {transaction ? formatCurrency(transaction.amount) : '—'}
-        </Descriptions.Item>
-        <Descriptions.Item label="Status">
-          {transaction?.status && transaction.status !== 'Unknown' ? (
-            <TransactionStatusTag status={transaction.status} />
-          ) : (
-            '—'
-          )}
-        </Descriptions.Item>
-        {transaction?.referenceId && (
-          <Descriptions.Item label="Reference ID">
-            <Space size={6}>
-              <Text copyable={false} style={{ fontFamily: 'monospace' }}>
-                {transaction.referenceId}
-              </Text>
-              <CopyOutlined
-                onClick={() => copyReference(transaction.referenceId as string)}
-                style={{ cursor: 'pointer', opacity: 0.65 }}
-                title="Copy reference ID"
-              />
-            </Space>
-          </Descriptions.Item>
-        )}
-        {balance !== undefined && (
-          <Descriptions.Item label="New balance">
-            {formatCurrency(balance)}
-          </Descriptions.Item>
-        )}
-        <Descriptions.Item label="Date">
-          {formatDateTime(transaction?.createdAt)}
-        </Descriptions.Item>
-      </Descriptions>
-    </Card>
+      <DetailRow label="Amount">
+        <strong>{transaction ? formatCurrency(transaction.amount) : '—'}</strong>
+      </DetailRow>
+
+      {transaction?.referenceId && (
+        <DetailRow label="Reference">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontFamily: 'monospace' }}>{transaction.referenceId}</span>
+            <CopyOutlined
+              onClick={() => copyReference(transaction.referenceId as string)}
+              style={{ cursor: 'pointer', color: mb.muted }}
+              title="Copy reference ID"
+            />
+          </span>
+        </DetailRow>
+      )}
+
+      {balance !== undefined && (
+        <DetailRow label="New balance">
+          <strong>{formatCurrency(balance)}</strong>
+        </DetailRow>
+      )}
+
+      <DetailRow label="Date" last>
+        {formatDateTime(transaction?.createdAt)}
+      </DetailRow>
+    </div>
   );
 };
