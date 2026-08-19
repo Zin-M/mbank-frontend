@@ -3,14 +3,9 @@ import { Alert, Button, Form, Input, Result, Typography, message } from 'antd';
 import { LockOutlined, MailOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { authService } from '../../services/authService';
-import type { AxiosError } from 'axios';
+import { getErrorMessage } from '../../services/apiResponseUtils';
 
 const { Title, Text } = Typography;
-
-const errText = (err: unknown, fallback: string): string => {
-  const error = err as AxiosError<{ error?: string; message?: string }>;
-  return error.response?.data?.error || error.response?.data?.message || fallback;
-};
 
 type Step = 'request' | 'reset' | 'done';
 
@@ -33,7 +28,7 @@ export const ForgotPassword: React.FC = () => {
       message.success('If that email is registered, a reset code is on its way.');
       setStep('reset');
     } catch (err) {
-      setError(errText(err, 'Unable to send a reset code. Please try again.'));
+      setError(getErrorMessage(err, 'Unable to send a reset code. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -50,7 +45,7 @@ export const ForgotPassword: React.FC = () => {
       });
       setStep('done');
     } catch (err) {
-      setError(errText(err, 'Unable to reset your password. Check the code and try again.'));
+      setError(getErrorMessage(err, 'Unable to reset your password. Check the code and try again.'));
     } finally {
       setLoading(false);
     }
@@ -63,7 +58,7 @@ export const ForgotPassword: React.FC = () => {
       await authService.forgotPassword({ email });
       message.success('A new reset code has been sent.');
     } catch (err) {
-      setError(errText(err, 'Unable to resend the code.'));
+      setError(getErrorMessage(err, 'Unable to resend the code.'));
     } finally {
       setLoading(false);
     }

@@ -138,43 +138,65 @@ export const shouldTryNextEndpoint = (error: unknown) => (
 );
 
 // Normalizes API error payloads into a readable message. The backend uses
-// { error: string } for most failures and { error: 'Validation failed',
-// message: '[{"field","message"}]' } for validation errors.
-export const getErrorMessage = (error: unknown, fallback: string) => {
+// { error: string } for most failures, { error: 'Validation failed',
+// message: '[{"field","message"}]' } for validation errors, and some gateways
+// answer with a nested object such as { error: { code, message } }. Always
+// returns a string — an object leaking into JSX crashes React (error #31).
+const readMessage = (value: unknown): string | undefined => {
+  if (typeof value === 'string') {
+    return value.trim() === '' ? undefined : value;
+  }
+
+  if (isRecord(value)) {
+    for (const key of ['message', 'error', 'detail', 'description']) {
+      const nested = value[key];
+
+      if (typeof nested === 'string' && nested.trim() !== '') {
+        return nested;
+      }
+    }
+  }
+
+  return undefined;
+};
+
+// Validation errors arrive as a JSON-encoded array of { field, message }.
+const readValidationMessages = (raw: string): string | undefined => {
+  let details: unknown;
+
+  try {
+    details = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+
+  if (!Array.isArray(details)) {
+    return undefined;
+  }
+
+  const messages = details
+    .map((detail) => (isRecord(detail) ? detail.message : undefined))
+    .filter((item): item is string => typeof item === 'string');
+
+  return messages.length > 0 ? messages.join(', ') : undefined;
+};
+
+export const getErrorMessage = (error: unknown, fallback: string): string => {
   // Business failures surfaced from a 2xx body carry their own message.
   if (error instanceof ApiError) {
     return error.message;
   }
 
-  const response = (error as { response?: { data?: { error?: unknown; message?: unknown } } }).response;
+  const response = isRecord(error) ? error.response : undefined;
+  const data = isRecord(response) ? response.data : undefined;
 
-  if (typeof response?.data?.message === 'string') {
-    try {
-      const details = JSON.parse(response.data.message) as unknown;
-
-      if (Array.isArray(details)) {
-        const messages = details
-          .map((detail) => (
-            typeof detail === 'object' && detail !== null && 'message' in detail
-              ? (detail as { message?: unknown }).message
-              : undefined
-          ))
-          .filter((item): item is string => typeof item === 'string');
-
-        if (messages.length > 0) {
-          return messages.join(', ');
-        }
-      }
-    } catch {
-      return response.data.message;
-    }
-
-    return response.data.message;
+  if (!isRecord(data)) {
+    return fallback;
   }
 
-  if (typeof response?.data?.error === 'string') {
-    return response.data.error;
+  if (typeof data.message === 'string' && data.message.trim() !== '') {
+    return readValidationMessages(data.message) ?? data.message;
   }
 
-  return fallback;
+  return readMessage(data.message) ?? readMessage(data.error) ?? fallback;
 };

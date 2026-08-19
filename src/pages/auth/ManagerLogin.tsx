@@ -8,7 +8,7 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import { useAppStore } from '../../store/useAppStore';
 import { authService } from '../../services/authService';
-import type { AxiosError } from 'axios';
+import { getErrorMessage } from '../../services/apiResponseUtils';
 
 const { Title } = Typography;
 
@@ -46,9 +46,7 @@ export const ManagerLogin: React.FC = () => {
       message.success('Logged in successfully!');
       navigate({ to: '/manager' });
     } catch (err) {
-      const error = err as AxiosError<{ error?: string; message?: string }>;
-      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Login failed. Please check your credentials.';
-      setLoginError(errorMsg);
+      setLoginError(getErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }

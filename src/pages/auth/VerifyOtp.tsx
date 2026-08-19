@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { authService } from '../../services/authService';
-import type { AxiosError } from 'axios';
+import { getErrorMessage } from '../../services/apiResponseUtils';
 
 const { Title, Text } = Typography;
 
@@ -100,9 +100,7 @@ export const VerifyOtp: React.FC = () => {
       setVerified(true);
       message.success('Email verified successfully!');
     } catch (err) {
-      const error = err as AxiosError<{ error?: string; message?: string }>;
-      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Invalid or expired OTP.';
-      setOtpError(errorMsg);
+      setOtpError(getErrorMessage(err, 'Invalid or expired OTP.'));
       // Clear OTP on failure
       setOtp(Array(OTP_LENGTH).fill(''));
       inputRefs.current[0]?.focus();
@@ -122,9 +120,7 @@ export const VerifyOtp: React.FC = () => {
       setOtp(Array(OTP_LENGTH).fill(''));
       inputRefs.current[0]?.focus();
     } catch (err) {
-      const error = err as AxiosError<{ error?: string; message?: string }>;
-      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Failed to resend OTP.';
-      setOtpError(errorMsg);
+      setOtpError(getErrorMessage(err, 'Failed to resend OTP.'));
     } finally {
       setResending(false);
     }

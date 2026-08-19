@@ -9,9 +9,9 @@ import {
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useAppStore } from '../../store/useAppStore';
 import { authService } from '../../services/authService';
+import { getErrorMessage } from '../../services/apiResponseUtils';
 import { branchService } from '../../services/branchService';
 import type { Branch } from '../../services/branchService';
-import type { AxiosError } from 'axios';
 
 const { Title } = Typography;
 
@@ -74,9 +74,7 @@ export const Login: React.FC = () => {
       message.success('Logged in successfully!');
       navigate({ to: '/customer' });
     } catch (err) {
-      const error = err as AxiosError<{ error?: string; message?: string }>;
-      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Login failed. Please check your credentials.';
-      setLoginError(errorMsg);
+      setLoginError(getErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoginLoading(false);
     }
@@ -98,9 +96,7 @@ export const Login: React.FC = () => {
         search: { email: values.email },
       });
     } catch (err) {
-      const error = err as AxiosError<{ error?: string; message?: string }>;
-      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Registration failed. Please try again.';
-      setRegisterError(errorMsg);
+      setRegisterError(getErrorMessage(err, 'Registration failed. Please try again.'));
     } finally {
       setRegisterLoading(false);
     }
