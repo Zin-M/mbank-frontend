@@ -2,8 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/api/:path*", "destination": "http://217.76.60.235:88/api/:path*" },
-    { "source": "/socket.io/:path*", "destination": "http://217.76.60.235:88/socket.io/:path*" },
-    { "source": "/((?!api/|socket\\.io/).*)", "destination": "/index.html" }
+    { "source": "/ws", "destination": "http://217.76.60.235:88/socket.io/" },
+    { "source": "/ws/", "destination": "http://217.76.60.235:88/socket.io/" },
+    { "source": "/ws/:path+", "destination": "http://217.76.60.235:88/socket.io/:path+" },
+    { "source": "/((?!api/|ws$|ws/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -11,7 +13,7 @@
       "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
     },
     {
-      "source": "/socket.io/:path*",
+      "source": "/ws/:path*",
       "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
     }
   ]
