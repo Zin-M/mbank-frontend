@@ -31,54 +31,81 @@ one and you must redeploy for it to take effect.
 
 ## Deploying (Vercel)
 
-`vercel.json` rewrites every non-`/api` path to `/index.html` so client-side
-routes such as `/manager/login` load on a hard refresh.
+`vercel.json` does two things:
 
-The one thing you must configure yourself is where the API lives. A deployed
-frontend has no backend of its own, so leaving `VITE_API_BASE_URL` at `/api`
-makes the browser call `https://<your-site>.vercel.app/api/...`, which Vercel
-answers with:
+1. Proxies `/api/*` through to the backend at `http://217.76.60.235/api/*`.
+2. Rewrites every other path to `/index.html`, so client-side routes such as
+   `/manager/login` survive a hard refresh.
 
-```json
-{ "error": { "code": "404", "message": "The page could not be found" } }
+`VITE_API_BASE_URL` therefore stays at its default `/api` — no Vercel
+environment variable is needed. The browser only ever talks to
+`https://mbank-frontend.vercel.app/api/...`; Vercel's edge makes the call to
+the backend server-side.
+
+### Why the proxy, and not `VITE_API_BASE_URL=http://217.76.60.235/api`
+
+The backend is served over plain HTTP on a bare IP, so pointing the browser
+straight at it does not work:
+
+- `http://...` from an HTTPS page is **mixed content** and browsers block it
+  outright — the request never leaves the tab.
+- `https://217.76.60.235` has no valid certificate; public CAs do not issue
+  certificates for bare IP addresses, so the browser rejects the connection.
+
+A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
+and the backend, never in the browser. It also means no CORS configuration is
+needed, since from the browser's point of view the API is same-origin.
+
+### Known limitation: live monitoring is offline in production
+
+Vercel rewrites do **not** proxy WebSocket upgrades, and a direct Socket.IO
+connection to `http://217.76.60.235` is blocked as mixed content for the same
+reason as above. The real-time streams — manager dashboard monitor, support
+tickets, customer registrations — will show a disconnected state on Vercel.
+Everything driven by ordinary HTTP requests, login included, works fine. The
+app degrades rather than breaking: the socket hooks report an error status and
+`MaintenanceGate` fails open.
+
+### Fixing that properly: put TLS in front of the backend
+
+Give the backend a domain name and an HTTPS certificate, then WebSockets work
+and the proxy becomes optional. Two common routes:
+
+- **Caddy or nginx + Let's Encrypt** on the same host, terminating TLS for a
+  domain that points at `217.76.60.235`.
+- **Cloudflare** in front of the IP, which terminates TLS and proxies
+  WebSockets.
+
+Once the backend answers on `https://your-domain/api`, either keep the rewrite
+(updating the destination) or drop it and set, in Vercel → Project → Settings →
+Environment Variables:
+
+```
+VITE_API_BASE_URL = https://your-domain/api
 ```
 
-### Recommended: point the app at the backend
+`VITE_SOCKET_URL` can stay blank — the app derives the socket origin from
+`VITE_API_BASE_URL`. Going that route, the backend must send CORS headers
+allowing the Vercel origin (including the `Authorization` header) and allow the
+same origin in its Socket.IO `cors` option.
 
-In the Vercel dashboard → Project → Settings → Environment Variables, add:
+Note that `VITE_*` variables are baked in at **build** time, not read at
+runtime, so changing one requires a redeploy.
 
-```
-VITE_API_BASE_URL = https://your-backend-host/api
-```
+### Keeping the backend address out of the repo
 
-for the Production (and Preview) environments, then redeploy. The backend must
-send CORS headers allowing your Vercel origin — including
-`Access-Control-Allow-Credentials` and the `Authorization` header — and, for
-Socket.IO, allow the same origin in its `cors` option.
-
-### Alternative: proxy through Vercel (no CORS)
-
-If you cannot enable CORS on the backend, keep `VITE_API_BASE_URL=/api` and let
-Vercel forward the calls instead, by adding a rewrite **above** the SPA rule in
-`vercel.json`:
+If you would rather not commit the IP, Vercel's legacy `routes` syntax can
+expand an environment variable in the destination:
 
 ```json
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://your-backend-host/api/:path*" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  "routes": [
+    { "src": "/api/(.*)", "dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"] },
+    { "handle": "filesystem" },
+    { "src": "/.*", "dest": "/index.html" }
   ]
 }
 ```
 
-Requests stay same-origin, so no CORS is involved. Note that Vercel rewrites do
-**not** proxy WebSocket upgrades — the live monitoring stream still needs
-`VITE_SOCKET_URL` set to the backend origin with CORS enabled there.
-
-### Backend not deployed yet?
-
-Then there is nothing for the frontend to talk to and login cannot work from
-Vercel. Deploy the API somewhere with a public HTTPS URL (Railway, Render,
-Fly.io, a VPS, …) and use that URL above. Vercel itself only serves this
-project's static build.
+`routes` cannot be combined with `rewrites`/`headers`, so this replaces the
+current config wholesale — hence it is not the default here.
