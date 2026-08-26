@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
-import { config } from '../config/env';
+import { type Socket } from 'socket.io-client';
+import { createSocket } from '../services/socket';
 import { useAppStore } from '../store/useAppStore';
 import {
   mapMessageEvent,
@@ -41,11 +41,7 @@ export const useSupportSocket = (handlers: SupportSocketHandlers) => {
     }
 
     setStatus('connecting');
-    // With no socketUrl, connects same-origin so the Vite dev server proxies
-    // /socket.io to the API; set VITE_SOCKET_URL to target a deployed backend.
-    const socket = config.socketUrl
-      ? io(config.socketUrl, { auth: { token: accessToken } })
-      : io({ auth: { token: accessToken } });
+    const socket = createSocket(accessToken);
     socketRef.current = socket;
 
     socket.on('connect', () => setStatus('connected'));

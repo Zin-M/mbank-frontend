@@ -51,15 +51,28 @@ const apiOrigin = apiBaseBlocked ? undefined : parsedApiBase?.origin;
 const parsedSocketUrl = parseAbsolute(rawSocketUrl);
 const socketBlocked = isBlockedAsMixedContent(parsedSocketUrl);
 
+/**
+ * Socket.IO server URL. Defaults to the API origin — Socket.IO wants the bare
+ * origin, not the `/api` prefix — so a frontend pointed at a remote API also
+ * streams from that API instead of its own (static) origin. Undefined when the
+ * stream is same-origin, or when the configured URL is unusable.
+ */
+const socketUrl = socketBlocked ? undefined : rawSocketUrl || apiOrigin;
+
+/**
+ * A same-origin stream on an HTTPS page reaches the API through the static
+ * host's proxy, and `vercel.json` rewrites cannot carry a WebSocket upgrade —
+ * the handshake fails and the client never connects. Restrict the transport to
+ * HTTP long-polling, which is plain request/response and proxies fine.
+ * Undefined leaves Socket.IO's default (polling, upgrading to WebSocket) in
+ * place: correct in development, and for a direct VITE_SOCKET_URL connection.
+ */
+const socketTransports = !socketUrl && pageIsHttps ? ['polling'] : undefined;
+
 export const config = {
   apiBaseUrl,
-  /**
-   * Socket.IO server URL. Defaults to the API origin — Socket.IO wants the
-   * bare origin, not the `/api` prefix — so a frontend pointed at a remote API
-   * also streams from that API instead of its own (static) origin. Undefined
-   * when the stream is same-origin, or when the configured URL is unusable.
-   */
-  socketUrl: socketBlocked ? undefined : rawSocketUrl || apiOrigin,
+  socketUrl,
+  socketTransports,
 } as const;
 
 if (apiBaseBlocked) {
