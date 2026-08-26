@@ -15,5 +15,19 @@ export const createSocket = (accessToken: string): Socket => {
     ...(config.socketTransports ? { transports: config.socketTransports } : {}),
   };
 
-  return config.socketUrl ? io(config.socketUrl, options) : io(options);
+  const socket = config.socketUrl ? io(config.socketUrl, options) : io(options);
+
+  // Every caller renders the failure as a bare "Connection error" badge, which
+  // says nothing about the cause. Log what actually failed, and against which
+  // target, so a broken proxy is distinguishable from a rejected token.
+  socket.on('connect_error', (error) => {
+    console.error(
+      `[socket] connect failed: ${error.message} ` +
+        `(target: ${config.socketUrl ?? 'same-origin'}, ` +
+        `transports: ${config.socketTransports?.join(', ') ?? 'default'})`,
+      error,
+    );
+  });
+
+  return socket;
 };
