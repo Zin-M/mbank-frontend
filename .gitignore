@@ -27,6 +27,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Deployment target for production builds — a public URL, not a secret. Kept in
+# the repo so a build does not depend on dashboard configuration being right.
+!.env.production
 
 # Agent metadata
 .gemini/
