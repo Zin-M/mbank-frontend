@@ -56,6 +56,24 @@ A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
 and the backend, never in the browser. It also means no CORS configuration is
 needed, since from the browser's point of view the API is same-origin.
 
+### If you see `blocked:mixed-content`
+
+That means the browser is calling `http://` straight from the HTTPS page rather
+than going through the rewrite, which only happens when `VITE_API_BASE_URL` is
+set to an absolute `http://` URL — almost always a leftover value in the Vercel
+dashboard. **Delete `VITE_API_BASE_URL` in Vercel → Project → Settings →
+Environment Variables** (or set it to `/api`) and redeploy.
+
+As a safety net, `src/config/env.ts` detects this at runtime: on an HTTPS page a
+configured `http://` API base is rewritten to its path on the current origin
+(`http://host:88/api` becomes `/api`), so requests fall back through the proxy
+instead of being blocked, and an explanatory error is logged. A `VITE_SOCKET_URL`
+that would be blocked is dropped the same way. Pages served over plain HTTP —
+local development — are left alone, since no mixed-content rule applies there.
+
+The fallback keeps the app working, but the env var should still be removed;
+relying on it means every request logs an error first.
+
 ### If the port gets dropped
 
 Vercel's documented rewrite examples all target default-port HTTPS origins, so
