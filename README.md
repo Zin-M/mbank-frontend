@@ -56,6 +56,24 @@ A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
 and the backend, never in the browser. It also means no CORS configuration is
 needed, since from the browser's point of view the API is same-origin.
 
+### If you see `blocked:mixed-content`
+
+That means the browser is calling `http://` straight from the HTTPS page rather
+than going through the rewrite, which only happens when `VITE_API_BASE_URL` is
+set to an absolute `http://` URL — almost always a leftover value in the Vercel
+dashboard. **Delete `VITE_API_BASE_URL` in Vercel → Project → Settings →
+Environment Variables** (or set it to `/api`) and redeploy.
+
+As a safety net, `src/config/env.ts` detects this at runtime: on an HTTPS page a
+configured `http://` API base is rewritten to its path on the current origin
+(`http://host:88/api` becomes `/api`), so requests fall back through the proxy
+instead of being blocked, and an explanatory error is logged. A `VITE_SOCKET_URL`
+that would be blocked is dropped the same way. Pages served over plain HTTP —
+local development — are left alone, since no mixed-content rule applies there.
+
+The fallback keeps the app working, but the env var should still be removed;
+relying on it means every request logs an error first.
+
 ### If the port gets dropped
 
 Vercel's documented rewrite examples all target default-port HTTPS origins, so
@@ -91,20 +109,30 @@ the default here. Note that `dest` also supports environment-variable expansion
 (`"dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"]`), which is a way to
 keep the backend address out of the repository.
 
-### Known limitation: live monitoring is offline in production
+### Live monitoring over the proxy
 
-Vercel rewrites do **not** proxy WebSocket upgrades, and a direct Socket.IO
-connection to `http://217.76.60.235:88` is blocked as mixed content for the same
-reason as above. The real-time streams — manager dashboard monitor, support
-tickets, customer registrations — will show a disconnected state on Vercel.
-Everything driven by ordinary HTTP requests, login included, works fine. The
-app degrades rather than breaking: the socket hooks report an error status and
-`MaintenanceGate` fails open.
+`vercel.json` also rewrites `/socket.io/*` to the backend, and the SPA fallback
+excludes that prefix — without the exclusion the handshake is answered with
+`index.html`, which the client cannot parse, and the dashboard shows a
+connection error immediately.
+
+Vercel rewrites cannot carry a **WebSocket upgrade**, so `config/env.ts`
+restricts the transport to HTTP long-polling whenever the stream is same-origin
+on an HTTPS page. Long-polling is ordinary request/response and proxies fine.
+Development is unaffected: the page is served over HTTP there, so Socket.IO
+keeps its default behaviour of upgrading to a WebSocket through the Vite proxy,
+which does handle upgrades.
+
+Treat this as a workaround rather than a fix. Long-polling holds a request open
+for ~25s per cycle, and an edge proxy may cut it short; expect higher latency
+and occasional reconnects compared with a real WebSocket.
 
 ### Fixing that properly: put TLS in front of the backend
 
-Give the backend a domain name and an HTTPS certificate, then WebSockets work
-and the proxy becomes optional. Two common routes:
+Give the backend a domain name and an HTTPS certificate, then real WebSockets
+work and the proxy becomes optional. This is the fix worth doing — it removes
+both the long-polling workaround and the non-standard-port risk. Two common
+routes:
 
 - **Caddy or nginx + Let's Encrypt** on the same host, terminating TLS for a
   domain that points at `217.76.60.235`.
