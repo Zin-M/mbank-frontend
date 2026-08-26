@@ -1,75 +1,128 @@
-# React + TypeScript + Vite
+# MBank Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite single-page app for the MBank customer and manager
+portals. It is a **frontend only** — it talks to a separate backend API over
+HTTP (`/api/...`) and Socket.IO.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+cp .env.example .env      # then edit if your API is not on localhost:3000
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+With `VITE_API_BASE_URL=/api`, the Vite dev server proxies `/api` and
+`/socket.io` to `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), so
+the backend can run locally without CORS setup.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Other scripts: `npm run build`, `npm run lint`, `npm run preview`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Environment variables
+
+| Variable | Purpose | Dev | Deployed |
+| --- | --- | --- | --- |
+| `VITE_API_BASE_URL` | Base URL for all API requests | `/api` | **Full backend URL**, e.g. `https://api.example.com/api` |
+| `VITE_SOCKET_URL` | Socket.IO server | blank | blank (derived from `VITE_API_BASE_URL`'s origin) |
+| `VITE_API_PROXY_TARGET` | Dev-proxy target | `http://localhost:3000` | unused |
+
+These are baked into the bundle at **build** time, not read at runtime — change
+one and you must redeploy for it to take effect.
+
+## Deploying (Vercel)
+
+`vercel.json` does two things:
+
+1. Proxies `/api/*` through to the backend at `http://217.76.60.235:88/api/*`.
+2. Rewrites every other path to `/index.html`, so client-side routes such as
+   `/manager/login` survive a hard refresh.
+
+`VITE_API_BASE_URL` therefore stays at its default `/api` — no Vercel
+environment variable is needed. The browser only ever talks to
+`https://mbank-frontend.vercel.app/api/...`; Vercel's edge makes the call to
+the backend server-side.
+
+### Why the proxy, and not `VITE_API_BASE_URL=http://217.76.60.235:88/api`
+
+The backend is served over plain HTTP on a bare IP, so pointing the browser
+straight at it does not work:
+
+- `http://...` from an HTTPS page is **mixed content** and browsers block it
+  outright — the request never leaves the tab.
+- `https://217.76.60.235:88` has no valid certificate; public CAs do not issue
+  certificates for bare IP addresses, so the browser rejects the connection.
+
+A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
+and the backend, never in the browser. It also means no CORS configuration is
+needed, since from the browser's point of view the API is same-origin.
+
+### If the port gets dropped
+
+Vercel's documented rewrite examples all target default-port HTTPS origins, so
+the non-standard `:88` is the one part of this config worth verifying after the
+first deploy:
 
 ```
+curl -i https://mbank-frontend.vercel.app/api/status
+```
+
+A response from the backend means it works. Vercel's own 404 body, a 502, or a
+connection error to port 80 means the destination's `:88` was consumed as a
+route parameter rather than a port — in `path-to-regexp`, which drives rewrite
+matching, `:88` is a syntactically valid parameter name.
+
+The legacy `routes` syntax sidesteps that, because it substitutes regex capture
+groups (`$1`) instead of `:name` placeholders, so nothing in the destination is
+parsed as a parameter. Replace the whole of `vercel.json` with:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "http://217.76.60.235:88/api/$1" },
+    { "handle": "filesystem" },
+    { "src": "/.*", "dest": "/index.html" }
+  ]
+}
+```
+
+`routes` cannot be combined with `rewrites` or `headers`, which is why it is not
+the default here. Note that `dest` also supports environment-variable expansion
+(`"dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"]`), which is a way to
+keep the backend address out of the repository.
+
+### Known limitation: live monitoring is offline in production
+
+Vercel rewrites do **not** proxy WebSocket upgrades, and a direct Socket.IO
+connection to `http://217.76.60.235:88` is blocked as mixed content for the same
+reason as above. The real-time streams — manager dashboard monitor, support
+tickets, customer registrations — will show a disconnected state on Vercel.
+Everything driven by ordinary HTTP requests, login included, works fine. The
+app degrades rather than breaking: the socket hooks report an error status and
+`MaintenanceGate` fails open.
+
+### Fixing that properly: put TLS in front of the backend
+
+Give the backend a domain name and an HTTPS certificate, then WebSockets work
+and the proxy becomes optional. Two common routes:
+
+- **Caddy or nginx + Let's Encrypt** on the same host, terminating TLS for a
+  domain that points at `217.76.60.235`.
+- **Cloudflare** in front of the IP, which terminates TLS and proxies
+  WebSockets.
+
+Once the backend answers on `https://your-domain/api`, either keep the rewrite
+(updating the destination) or drop it and set, in Vercel → Project → Settings →
+Environment Variables:
+
+```
+VITE_API_BASE_URL = https://your-domain/api
+```
+
+`VITE_SOCKET_URL` can stay blank — the app derives the socket origin from
+`VITE_API_BASE_URL`. Going that route, the backend must send CORS headers
+allowing the Vercel origin (including the `Authorization` header) and allow the
+same origin in its Socket.IO `cors` option.
+
+Note that `VITE_*` variables are baked in at **build** time, not read at
+runtime, so changing one requires a redeploy.
