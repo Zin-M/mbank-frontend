@@ -111,10 +111,23 @@ keep the backend address out of the repository.
 
 ### Live monitoring over the proxy
 
-`vercel.json` also rewrites `/socket.io/*` to the backend, and the SPA fallback
-excludes that prefix — without the exclusion the handshake is answered with
-`index.html`, which the client cannot parse, and the dashboard shows a
-connection error immediately.
+The stream is proxied like the API, but over a **dotless `/ws` prefix** rather
+than Socket.IO's default `/socket.io`. Vercel reads `socket.io` as a filename
+with an `.io` extension and resolves such a path as a static asset — returning
+its own `NOT_FOUND` before any rewrite is consulted, which is why a
+`/socket.io/*` rewrite silently never matches while `/api/*` works.
+
+So `config/env.ts` sets the client's `path` to `/ws` when the stream goes
+through the host proxy, and `vercel.json` maps it back:
+
+```
+/ws  and  /ws/   ->  http://217.76.60.235:88/socket.io/
+```
+
+Both spellings are mapped to a literal destination rather than a `:path*`
+wildcard, because a wildcard drops the trailing slash on the empty match
+(`/ws/` compiles to `.../socket.io`) and Socket.IO's server requires its path
+prefix to end in `/`. The backend keeps its default mount and needs no change.
 
 Vercel rewrites cannot carry a **WebSocket upgrade**, so `config/env.ts`
 restricts the transport to HTTP long-polling whenever the stream is same-origin

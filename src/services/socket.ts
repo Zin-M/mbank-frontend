@@ -13,6 +13,7 @@ export const createSocket = (accessToken: string): Socket => {
   const options = {
     auth: { token: accessToken },
     ...(config.socketTransports ? { transports: config.socketTransports } : {}),
+    ...(config.socketPath ? { path: config.socketPath } : {}),
   };
 
   const socket = config.socketUrl ? io(config.socketUrl, options) : io(options);
@@ -24,6 +25,7 @@ export const createSocket = (accessToken: string): Socket => {
     console.error(
       `[socket] connect failed: ${error.message} ` +
         `(target: ${config.socketUrl ?? 'same-origin'}, ` +
+        `path: ${config.socketPath ?? '/socket.io'}, ` +
         `transports: ${config.socketTransports?.join(', ') ?? 'default'})`,
       error,
     );

@@ -60,19 +60,35 @@ const socketBlocked = isBlockedAsMixedContent(parsedSocketUrl);
 const socketUrl = socketBlocked ? undefined : rawSocketUrl || apiOrigin;
 
 /**
- * A same-origin stream on an HTTPS page reaches the API through the static
- * host's proxy, and `vercel.json` rewrites cannot carry a WebSocket upgrade —
- * the handshake fails and the client never connects. Restrict the transport to
- * HTTP long-polling, which is plain request/response and proxies fine.
- * Undefined leaves Socket.IO's default (polling, upgrading to WebSocket) in
- * place: correct in development, and for a direct VITE_SOCKET_URL connection.
+ * True when the stream reaches the API through the static host's own proxy: a
+ * same-origin connection on an HTTPS page. Development (an HTTP page, proxied
+ * by the Vite dev server) and a direct `VITE_SOCKET_URL` connection are both
+ * false, and neither carries the constraints below.
  */
-const socketTransports = !socketUrl && pageIsHttps ? ['polling'] : undefined;
+const streamViaHostProxy = !socketUrl && pageIsHttps;
+
+/**
+ * `vercel.json` rewrites cannot carry a WebSocket upgrade — the handshake fails
+ * and the client never connects. Restrict the transport to HTTP long-polling,
+ * which is plain request/response and proxies fine. Undefined leaves Socket.IO's
+ * default in place (polling, upgrading to WebSocket).
+ */
+const socketTransports = streamViaHostProxy ? ['polling'] : undefined;
+
+/**
+ * Socket.IO mounts on `/socket.io` by default, but Vercel reads that segment as
+ * a filename with an `.io` extension and resolves it as a static asset — 404,
+ * before any rewrite is consulted. Move the proxied stream onto a dotless
+ * prefix; `vercel.json` maps `/ws` back to `/socket.io/` on the way out, so the
+ * server keeps its default mount and needs no change.
+ */
+const socketPath = streamViaHostProxy ? '/ws' : undefined;
 
 export const config = {
   apiBaseUrl,
   socketUrl,
   socketTransports,
+  socketPath,
 } as const;
 
 if (apiBaseBlocked) {
