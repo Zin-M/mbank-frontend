@@ -56,11 +56,40 @@ A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
 and the backend, never in the browser. It also means no CORS configuration is
 needed, since from the browser's point of view the API is same-origin.
 
-Note the non-standard port. Vercel's documented rewrite examples all target
-default-port HTTPS origins, and the docs do not state whether the edge will
-connect on an arbitrary port. If `/api/*` returns a gateway error after
-deploying, that is the likely cause — move the backend behind port 80/443, or
-front it with a reverse proxy that listens there.
+### If the port gets dropped
+
+Vercel's documented rewrite examples all target default-port HTTPS origins, so
+the non-standard `:88` is the one part of this config worth verifying after the
+first deploy:
+
+```
+curl -i https://mbank-frontend.vercel.app/api/status
+```
+
+A response from the backend means it works. Vercel's own 404 body, a 502, or a
+connection error to port 80 means the destination's `:88` was consumed as a
+route parameter rather than a port — in `path-to-regexp`, which drives rewrite
+matching, `:88` is a syntactically valid parameter name.
+
+The legacy `routes` syntax sidesteps that, because it substitutes regex capture
+groups (`$1`) instead of `:name` placeholders, so nothing in the destination is
+parsed as a parameter. Replace the whole of `vercel.json` with:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "http://217.76.60.235:88/api/$1" },
+    { "handle": "filesystem" },
+    { "src": "/.*", "dest": "/index.html" }
+  ]
+}
+```
+
+`routes` cannot be combined with `rewrites` or `headers`, which is why it is not
+the default here. Note that `dest` also supports environment-variable expansion
+(`"dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"]`), which is a way to
+keep the backend address out of the repository.
 
 ### Known limitation: live monitoring is offline in production
 
@@ -97,21 +126,3 @@ same origin in its Socket.IO `cors` option.
 
 Note that `VITE_*` variables are baked in at **build** time, not read at
 runtime, so changing one requires a redeploy.
-
-### Keeping the backend address out of the repo
-
-If you would rather not commit the IP, Vercel's legacy `routes` syntax can
-expand an environment variable in the destination:
-
-```json
-{
-  "routes": [
-    { "src": "/api/(.*)", "dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"] },
-    { "handle": "filesystem" },
-    { "src": "/.*", "dest": "/index.html" }
-  ]
-}
-```
-
-`routes` cannot be combined with `rewrites`/`headers`, so this replaces the
-current config wholesale — hence it is not the default here.
