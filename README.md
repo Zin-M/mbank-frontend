@@ -33,7 +33,7 @@ one and you must redeploy for it to take effect.
 
 `vercel.json` does two things:
 
-1. Proxies `/api/*` through to the backend at `http://217.76.60.235/api/*`.
+1. Proxies `/api/*` through to the backend at `http://217.76.60.235:88/api/*`.
 2. Rewrites every other path to `/index.html`, so client-side routes such as
    `/manager/login` survive a hard refresh.
 
@@ -42,24 +42,30 @@ environment variable is needed. The browser only ever talks to
 `https://mbank-frontend.vercel.app/api/...`; Vercel's edge makes the call to
 the backend server-side.
 
-### Why the proxy, and not `VITE_API_BASE_URL=http://217.76.60.235/api`
+### Why the proxy, and not `VITE_API_BASE_URL=http://217.76.60.235:88/api`
 
 The backend is served over plain HTTP on a bare IP, so pointing the browser
 straight at it does not work:
 
 - `http://...` from an HTTPS page is **mixed content** and browsers block it
   outright — the request never leaves the tab.
-- `https://217.76.60.235` has no valid certificate; public CAs do not issue
+- `https://217.76.60.235:88` has no valid certificate; public CAs do not issue
   certificates for bare IP addresses, so the browser rejects the connection.
 
 A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
 and the backend, never in the browser. It also means no CORS configuration is
 needed, since from the browser's point of view the API is same-origin.
 
+Note the non-standard port. Vercel's documented rewrite examples all target
+default-port HTTPS origins, and the docs do not state whether the edge will
+connect on an arbitrary port. If `/api/*` returns a gateway error after
+deploying, that is the likely cause — move the backend behind port 80/443, or
+front it with a reverse proxy that listens there.
+
 ### Known limitation: live monitoring is offline in production
 
 Vercel rewrites do **not** proxy WebSocket upgrades, and a direct Socket.IO
-connection to `http://217.76.60.235` is blocked as mixed content for the same
+connection to `http://217.76.60.235:88` is blocked as mixed content for the same
 reason as above. The real-time streams — manager dashboard monitor, support
 tickets, customer registrations — will show a disconnected state on Vercel.
 Everything driven by ordinary HTTP requests, login included, works fine. The
