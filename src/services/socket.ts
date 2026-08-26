@@ -5,16 +5,10 @@ import { config } from '../config/env';
  * Opens an authenticated Socket.IO connection to the configured server.
  *
  * With no `socketUrl` the connection is same-origin, so `/socket.io` is
- * forwarded by the Vite dev-server proxy in development, or by the host's own
- * rewrite once deployed. `socketTransports` narrows the transport list when
- * that proxy cannot carry a WebSocket upgrade; see `config/env.ts`.
+ * forwarded by the Vite dev-server proxy in development.
  */
 export const createSocket = (accessToken: string): Socket => {
-  const options = {
-    auth: { token: accessToken },
-    ...(config.socketTransports ? { transports: config.socketTransports } : {}),
-    ...(config.socketPath ? { path: config.socketPath } : {}),
-  };
+  const options = { auth: { token: accessToken } };
 
   const socket = config.socketUrl ? io(config.socketUrl, options) : io(options);
 
@@ -24,9 +18,7 @@ export const createSocket = (accessToken: string): Socket => {
   socket.on('connect_error', (error) => {
     console.error(
       `[socket] connect failed: ${error.message} ` +
-        `(target: ${config.socketUrl ?? 'same-origin'}, ` +
-        `path: ${config.socketPath ?? '/socket.io'}, ` +
-        `transports: ${config.socketTransports?.join(', ') ?? 'default'})`,
+        `(target: ${config.socketUrl ?? 'same-origin'})`,
       error,
     );
   });

@@ -20,150 +20,75 @@ Other scripts: `npm run build`, `npm run lint`, `npm run preview`.
 
 ## Environment variables
 
-| Variable | Purpose | Dev | Deployed |
+| Variable | Purpose | Dev | Production |
 | --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | Base URL for all API requests | `/api` | **Full backend URL**, e.g. `https://api.example.com/api` |
-| `VITE_SOCKET_URL` | Socket.IO server | blank | blank (derived from `VITE_API_BASE_URL`'s origin) |
+| `VITE_API_BASE_URL` | Base URL for all API requests | `/api` (dev proxy) | `https://mbank.api.zinmgmg.site/api` |
+| `VITE_SOCKET_URL` | Socket.IO server | blank | blank — derived from `VITE_API_BASE_URL`'s origin |
 | `VITE_API_PROXY_TARGET` | Dev-proxy target | `http://localhost:3000` | unused |
 
-These are baked into the bundle at **build** time, not read at runtime — change
-one and you must redeploy for it to take effect.
+These are baked into the bundle at **build** time, not read at runtime, so a
+change requires a redeploy.
+
+The production values live in `.env.production`, which is committed on purpose:
+the API endpoint is a public URL, not a secret, and keeping it in the repo means
+a deploy does not depend on the hosting dashboard being set correctly. A
+variable set in the hosting provider still overrides the file, so if a value
+looks wrong in a deployed build, check there first for a stale entry.
 
 ## Deploying (Vercel)
 
-`vercel.json` does two things:
+The frontend talks to the backend directly over HTTPS, so `vercel.json` only
+has to keep client-side routing working:
 
-1. Proxies `/api/*` through to the backend at `http://217.76.60.235:88/api/*`.
-2. Rewrites every other path to `/index.html`, so client-side routes such as
-   `/manager/login` survive a hard refresh.
-
-`VITE_API_BASE_URL` therefore stays at its default `/api` — no Vercel
-environment variable is needed. The browser only ever talks to
-`https://mbank-frontend.vercel.app/api/...`; Vercel's edge makes the call to
-the backend server-side.
-
-### Why the proxy, and not `VITE_API_BASE_URL=http://217.76.60.235:88/api`
-
-The backend is served over plain HTTP on a bare IP, so pointing the browser
-straight at it does not work:
-
-- `http://...` from an HTTPS page is **mixed content** and browsers block it
-  outright — the request never leaves the tab.
-- `https://217.76.60.235:88` has no valid certificate; public CAs do not issue
-  certificates for bare IP addresses, so the browser rejects the connection.
-
-A rewrite sidesteps both: the HTTP hop happens server-to-server between Vercel
-and the backend, never in the browser. It also means no CORS configuration is
-needed, since from the browser's point of view the API is same-origin.
-
-### If you see `blocked:mixed-content`
-
-That means the browser is calling `http://` straight from the HTTPS page rather
-than going through the rewrite, which only happens when `VITE_API_BASE_URL` is
-set to an absolute `http://` URL — almost always a leftover value in the Vercel
-dashboard. **Delete `VITE_API_BASE_URL` in Vercel → Project → Settings →
-Environment Variables** (or set it to `/api`) and redeploy.
-
-As a safety net, `src/config/env.ts` detects this at runtime: on an HTTPS page a
-configured `http://` API base is rewritten to its path on the current origin
-(`http://host:88/api` becomes `/api`), so requests fall back through the proxy
-instead of being blocked, and an explanatory error is logged. A `VITE_SOCKET_URL`
-that would be blocked is dropped the same way. Pages served over plain HTTP —
-local development — are left alone, since no mixed-content rule applies there.
-
-The fallback keeps the app working, but the env var should still be removed;
-relying on it means every request logs an error first.
-
-### If the port gets dropped
-
-Vercel's documented rewrite examples all target default-port HTTPS origins, so
-the non-standard `:88` is the one part of this config worth verifying after the
-first deploy:
-
-```
-curl -i https://mbank-frontend.vercel.app/api/status
+```json
+{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
 ```
 
-A response from the backend means it works. Vercel's own 404 body, a 502, or a
-connection error to port 80 means the destination's `:88` was consumed as a
-route parameter rather than a port — in `path-to-regexp`, which drives rewrite
-matching, `:88` is a syntactically valid parameter name.
+That sends any path Vercel cannot resolve to a file — `/manager/login` and
+friends — to the SPA, so a hard refresh does not 404. Static assets are served
+from the filesystem before rewrites are consulted, so they are unaffected.
 
-The legacy `routes` syntax sidesteps that, because it substitutes regex capture
-groups (`$1`) instead of `:name` placeholders, so nothing in the destination is
-parsed as a parameter. Replace the whole of `vercel.json` with:
+The socket connects straight to the API's origin, which means real WebSockets
+rather than long-polling. Nothing is proxied through Vercel.
+
+### The backend must allow this origin
+
+Because both the API and the socket are cross-origin now, the backend has to
+send CORS headers permitting the Vercel origin, including the `Authorization`
+header, and Socket.IO needs the same origin in its own `cors` option:
+
+```js
+new Server(httpServer, {
+  cors: { origin: 'https://mbank-frontend.vercel.app', credentials: true },
+});
+```
+
+Without it the browser rejects every response and the app looks completely
+broken — the API failing, not just live updates.
+
+### Falling back to a proxy
+
+If CORS cannot be configured on the backend, route the API through Vercel
+instead. Requests then stay same-origin and no CORS is involved:
 
 ```json
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "routes": [
-    { "src": "/api/(.*)", "dest": "http://217.76.60.235:88/api/$1" },
-    { "handle": "filesystem" },
-    { "src": "/.*", "dest": "/index.html" }
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://mbank.api.zinmgmg.site/api/:path*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
 ```
 
-`routes` cannot be combined with `rewrites` or `headers`, which is why it is not
-the default here. Note that `dest` also supports environment-variable expansion
-(`"dest": "${BACKEND_URL}/api/$1", "env": ["BACKEND_URL"]`), which is a way to
-keep the backend address out of the repository.
+Drop `VITE_API_BASE_URL` from `.env.production` so the app uses the relative
+`/api` again. Note that Vercel rewrites cannot carry a WebSocket upgrade, so the
+socket must still connect directly (`VITE_SOCKET_URL`), and that connection
+needs CORS regardless — which is why connecting directly for everything is the
+simpler arrangement.
 
-### Live monitoring over the proxy
-
-The stream is proxied like the API, but over a **dotless `/ws` prefix** rather
-than Socket.IO's default `/socket.io`. Vercel reads `socket.io` as a filename
-with an `.io` extension and resolves such a path as a static asset — returning
-its own `NOT_FOUND` before any rewrite is consulted, which is why a
-`/socket.io/*` rewrite silently never matches while `/api/*` works.
-
-So `config/env.ts` sets the client's `path` to `/ws` when the stream goes
-through the host proxy, and `vercel.json` maps it back:
-
-```
-/ws  and  /ws/   ->  http://217.76.60.235:88/socket.io/
-```
-
-Both spellings are mapped to a literal destination rather than a `:path*`
-wildcard, because a wildcard drops the trailing slash on the empty match
-(`/ws/` compiles to `.../socket.io`) and Socket.IO's server requires its path
-prefix to end in `/`. The backend keeps its default mount and needs no change.
-
-Vercel rewrites cannot carry a **WebSocket upgrade**, so `config/env.ts`
-restricts the transport to HTTP long-polling whenever the stream is same-origin
-on an HTTPS page. Long-polling is ordinary request/response and proxies fine.
-Development is unaffected: the page is served over HTTP there, so Socket.IO
-keeps its default behaviour of upgrading to a WebSocket through the Vite proxy,
-which does handle upgrades.
-
-Treat this as a workaround rather than a fix. Long-polling holds a request open
-for ~25s per cycle, and an edge proxy may cut it short; expect higher latency
-and occasional reconnects compared with a real WebSocket.
-
-### Fixing that properly: put TLS in front of the backend
-
-Give the backend a domain name and an HTTPS certificate, then real WebSockets
-work and the proxy becomes optional. This is the fix worth doing — it removes
-both the long-polling workaround and the non-standard-port risk. Two common
-routes:
-
-- **Caddy or nginx + Let's Encrypt** on the same host, terminating TLS for a
-  domain that points at `217.76.60.235`.
-- **Cloudflare** in front of the IP, which terminates TLS and proxies
-  WebSockets.
-
-Once the backend answers on `https://your-domain/api`, either keep the rewrite
-(updating the destination) or drop it and set, in Vercel → Project → Settings →
-Environment Variables:
-
-```
-VITE_API_BASE_URL = https://your-domain/api
-```
-
-`VITE_SOCKET_URL` can stay blank — the app derives the socket origin from
-`VITE_API_BASE_URL`. Going that route, the backend must send CORS headers
-allowing the Vercel origin (including the `Authorization` header) and allow the
-same origin in its Socket.IO `cors` option.
-
-Note that `VITE_*` variables are baked in at **build** time, not read at
-runtime, so changing one requires a redeploy.
+Two things to know if you ever proxy through Vercel again. A destination whose
+path segment looks like a filename is resolved as a static asset and 404s before
+rewrites are consulted, so `/socket.io/*` never matches and has to be routed
+over a dotless prefix. And a `:path*` wildcard drops the trailing slash on an
+empty match, which Socket.IO's server requires.
