@@ -25,7 +25,6 @@ export const VerifyOtp: React.FC = () => {
   const [countdown, setCountdown] = useState(RESEND_COOLDOWN);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Countdown timer
   useEffect(() => {
     if (countdown <= 0) return;
     const timer = setInterval(() => {
@@ -34,24 +33,20 @@ export const VerifyOtp: React.FC = () => {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  // Focus first input on mount
   useEffect(() => {
     inputRefs.current[0]?.focus();
   }, []);
 
   const handleChange = (index: number, value: string) => {
-    // Only allow digits
     const digit = value.replace(/\D/g, '').slice(-1);
     const newOtp = [...otp];
     newOtp[index] = digit;
     setOtp(newOtp);
 
-    // Auto-advance to next input
     if (digit && index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
     }
 
-    // Auto-submit when all digits filled
     if (digit && index === OTP_LENGTH - 1) {
       const fullOtp = newOtp.join('');
       if (fullOtp.length === OTP_LENGTH) {
@@ -81,7 +76,6 @@ export const VerifyOtp: React.FC = () => {
     const nextIndex = Math.min(pastedData.length, OTP_LENGTH - 1);
     inputRefs.current[nextIndex]?.focus();
 
-    // Auto-submit if all filled
     if (pastedData.length === OTP_LENGTH) {
       handleVerify(pastedData);
     }
@@ -101,7 +95,6 @@ export const VerifyOtp: React.FC = () => {
       message.success('Email verified successfully!');
     } catch (err) {
       setOtpError(getErrorMessage(err, 'Invalid or expired OTP.'));
-      // Clear OTP on failure
       setOtp(Array(OTP_LENGTH).fill(''));
       inputRefs.current[0]?.focus();
     } finally {
@@ -126,7 +119,6 @@ export const VerifyOtp: React.FC = () => {
     }
   };
 
-  // Success state
   if (verified) {
     return (
       <div className="auth-card">
@@ -152,7 +144,6 @@ export const VerifyOtp: React.FC = () => {
   return (
     <div className="auth-card">
       <div className="otp-container">
-        {/* Icon */}
         <div className="otp-icon">
           <SafetyOutlined />
         </div>
@@ -167,7 +158,6 @@ export const VerifyOtp: React.FC = () => {
           {email || 'your email'}
         </Text>
 
-        {/* Error Alert */}
         {otpError && (
           <Alert
             message={otpError}
@@ -179,7 +169,6 @@ export const VerifyOtp: React.FC = () => {
           />
         )}
 
-        {/* OTP Inputs */}
         <div className="otp-inputs" onPaste={handlePaste}>
           {otp.map((digit, index) => (
             <Input
@@ -197,7 +186,6 @@ export const VerifyOtp: React.FC = () => {
           ))}
         </div>
 
-        {/* Verify button */}
         <Button
           type="primary"
           block
@@ -210,7 +198,6 @@ export const VerifyOtp: React.FC = () => {
           Verify Email
         </Button>
 
-        {/* Resend */}
         <div className="resend-section">
           {countdown > 0 ? (
             <span className="resend-timer">

@@ -8,8 +8,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Types ----------
-
 export interface AppNotification {
   id: string;
   eventType: string;
@@ -31,8 +29,6 @@ export type NotificationListParams = {
 };
 
 export type NotificationSurface = 'manager' | 'customer';
-
-// ---------- Helpers ----------
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;

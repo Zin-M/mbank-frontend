@@ -238,7 +238,6 @@ const customerSupportRoute = createRoute({
   component: CustomerSupport,
 });
 
-// Build the route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
   termsRoute,
@@ -254,7 +253,6 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-// Create the router
 export const router = createRouter({ routeTree });
 
 // Register router for type safety

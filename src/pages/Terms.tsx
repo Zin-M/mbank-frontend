@@ -1,8 +1,6 @@
 import { LegalPage } from '../components/marketing/LegalPage';
 import type { LegalSection } from '../components/marketing/LegalPage';
 
-/** Terms of Service, implementing `MBank Terms.dc.html`. */
-
 const sections: LegalSection[] = [
   {
     id: 'accept',

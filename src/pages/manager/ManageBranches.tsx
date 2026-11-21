@@ -182,7 +182,6 @@ export const ManageBranches: React.FC = () => {
         columns={columns}
       />
 
-      {/* CREATE BRANCH MODAL */}
       <ModalForm
         title="Add New Branch"
         open={createModalVisible}
@@ -217,7 +216,6 @@ export const ManageBranches: React.FC = () => {
         />
       </ModalForm>
 
-      {/* UPDATE BRANCH MODAL */}
       <ModalForm
         title="Update Branch"
         open={updateModalVisible}

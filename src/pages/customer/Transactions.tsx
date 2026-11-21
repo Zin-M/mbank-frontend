@@ -27,7 +27,7 @@ const statusOptions: { label: string; value: TransactionStatus }[] = [
 
 const PAGE_SIZE = 20;
 
-/** Transaction history (design 4c). */
+/** Transaction history. */
 export const Transactions: React.FC = () => {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;

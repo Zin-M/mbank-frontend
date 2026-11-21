@@ -8,8 +8,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Types ----------
-
 export interface AccountTier {
   id: string;
   name: string;
@@ -42,8 +40,6 @@ export type AccountTierListParams = {
   search?: string;
 };
 
-// ---------- Mapping ----------
-
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;
 
@@ -71,8 +67,6 @@ export const mapAccountTier = (item: unknown): AccountTier | undefined => {
     createdAt: pickString(record, ['createdAt']),
   };
 };
-
-// ---------- API Calls ----------
 
 export const accountTierService = {
   /**

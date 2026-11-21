@@ -8,8 +8,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Domain types ----------
-
 export type TicketStatus = 'Open' | 'In_Progress' | 'Resolved' | 'Closed';
 
 export type TicketCategory =
@@ -51,8 +49,6 @@ export interface TicketDetail extends SupportTicket {
   messages: TicketMessage[];
 }
 
-// ---------- Inputs ----------
-
 export interface CreateTicketInput {
   category: TicketCategory;
   subject: string;
@@ -75,8 +71,6 @@ export type ManagerTicketListParams = TicketListParams & {
   customerId?: string;
   assignedToMe?: boolean;
 };
-
-// ---------- Mapping helpers ----------
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;
@@ -215,8 +209,6 @@ const mapTicketDetail = (item: unknown): TicketDetail | undefined => {
   return { ...base, messages };
 };
 
-// ---------- Realtime event mappers ----------
-
 export interface SupportTicketEvent {
   ticketId?: string;
   subject?: string;
@@ -270,8 +262,6 @@ export const mapMessageEvent = (payload: unknown): SupportMessageEvent | undefin
     senderName: pickString(record, ['senderName']) ?? mapped?.senderName,
   };
 };
-
-// ---------- Service ----------
 
 export const supportService = {
   // Customer-facing

@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   MBank public marketing pages — from `MBank Landing.dc.html` and
-   `MBank Terms.dc.html`. Both share the `.mb-landing` surface and `lp-*`
-   classes; the legal-page pieces live at the bottom of this file.
+   MBank public marketing pages (landing, terms, privacy). They share the
+   `.mb-landing` surface and `lp-*` classes; the legal-page pieces live at
+   the bottom of this file.
 
    Sora for display type, Inter for body, on a white canvas with the purple
    brand gradient. Everything is scoped under .mb-landing so it can't leak

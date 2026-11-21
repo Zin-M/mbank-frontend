@@ -37,7 +37,7 @@ const statusTone = (status: string): Tone => {
 };
 
 // An in-flight or reversed row is tinted by its status; a settled one by its
-// direction (design 4c).
+// direction.
 const tileTone = (item: Transaction): Tone => {
   if (item.status === 'Pending' || item.status === 'RolledBack' || item.status === 'Failed') {
     return statusTone(item.status);
@@ -84,7 +84,7 @@ interface TransactionRowProps {
   last?: boolean;
 }
 
-/** A single transaction line (design 4c, and the home activity card). */
+/** A single transaction line, used in the history list and the home activity card. */
 export const TransactionRow: React.FC<TransactionRowProps> = ({
   item,
   variant = 'table',

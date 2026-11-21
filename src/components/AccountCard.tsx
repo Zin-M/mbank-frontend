@@ -20,7 +20,7 @@ interface AccountCardProps {
 }
 
 /**
- * The gradient balance hero (design 3b / 4a): available balance, status pill
+ * The gradient balance card: available balance, status pill
  * and the copyable account number, with optional actions along the bottom.
  */
 export const AccountCard: React.FC<AccountCardProps> = ({

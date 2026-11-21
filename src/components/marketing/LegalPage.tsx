@@ -3,9 +3,8 @@ import { MarketingNav } from './MarketingNav';
 import '../../styles/landing.css';
 
 /**
- * Shared layout for the legal pages (`MBank Terms.dc.html`,
- * `MBank Privacy.dc.html`) — the two designs are identical apart from their
- * content: marketing nav, legal header, sticky table of contents beside a
+ * Shared layout for the Terms and Privacy pages — the two are identical apart
+ * from their content: marketing nav, legal header, sticky table of contents beside a
  * numbered article, contact callout, and the slim legal footer.
  */
 

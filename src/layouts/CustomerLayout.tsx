@@ -16,9 +16,9 @@ import { mb } from '../theme/customer';
 import '../styles/customer.css';
 
 /**
- * Customer shell in the "3b" design language: white top nav with pill tabs on
- * an #f4f5f9 canvas. On phones the pill nav becomes a bottom tab bar and the
- * top bar collapses to logo + screen title (design 5a–5d).
+ * Customer shell: white top nav with pill tabs on an #f4f5f9 canvas. On
+ * phones the pill nav becomes a bottom tab bar and the top bar collapses to
+ * logo + screen title.
  */
 
 type NavItem = {

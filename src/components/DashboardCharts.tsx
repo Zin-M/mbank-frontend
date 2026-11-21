@@ -15,10 +15,9 @@ import { useAppStore } from '../store/useAppStore';
 
 const { Text } = Typography;
 
-// ---- Palette --------------------------------------------------------------
-// Validated with the dataviz palette validator against the white card surface
-// (worst adjacent CVD ΔE 21.2, target ≥ 12). The green sits below 3:1 contrast,
-// so every chart using it ships a legend + tooltips (relief rule).
+// Series colours, chosen to stay distinguishable for colour-blind users. The
+// green sits below 3:1 contrast on white, so every chart using it also shows
+// a legend and tooltips.
 const SERIES = {
   deposits: '#1baf7a',
   withdrawals: '#e34948',
@@ -138,7 +137,6 @@ export const DashboardCharts: React.FC = () => {
 
   useEffect(() => () => window.clearTimeout(pendingTimerRef.current), []);
 
-  // ---- Data reshaping (long format for grouped/stacked marks) ----
   const volumeLong = useMemo(
     () =>
       volume.flatMap((p) => [

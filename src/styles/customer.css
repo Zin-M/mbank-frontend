@@ -200,7 +200,7 @@ button.mb-avatar {
   color: var(--mb-muted);
 }
 
-/* ── Mobile shell: compact top bar + bottom tab bar (design 5a–5d) ── */
+/* ── Mobile shell: compact top bar + bottom tab bar ── */
 
 .mb-mobile-bar {
   height: 52px;
@@ -355,7 +355,7 @@ button.mb-avatar {
   font-weight: 600;
 }
 
-/* ── Home bento grid (design 3b) ── */
+/* ── Home bento grid ── */
 
 .mb-bento {
   display: grid;
@@ -395,7 +395,7 @@ button.mb-avatar {
   }
 }
 
-/* Two-column split used by My Account / Send Money (designs 4a, 4b). */
+/* Two-column split used by My Account / Send Money. */
 .mb-split {
   display: flex;
   gap: 20px;
@@ -523,7 +523,7 @@ button.mb-avatar {
   color: #fff;
 }
 
-/* Modals & drawers (5e–5g). */
+/* Modals & drawers. */
 .mb-portal .ant-modal-mask {
   background: rgba(26, 26, 46, 0.5);
 }
@@ -580,7 +580,7 @@ button.mb-avatar {
   padding: 18px 22px;
 }
 
-/* Close control belongs on the trailing edge (design 5g), not the leading one. */
+/* Close control belongs on the trailing edge, not the leading one. */
 .mb-portal .ant-drawer-header-title {
   flex-direction: row-reverse;
 }
@@ -605,7 +605,7 @@ button.mb-avatar {
   flex-direction: column;
 }
 
-/* Step-up OTP boxes (design 5f). */
+/* Step-up OTP boxes. */
 .mb-portal .ant-otp {
   gap: 10px;
 }
@@ -634,7 +634,7 @@ button.mb-avatar {
     padding: 16px 16px 88px;
   }
 
-  /* The mobile top bar already names these screens (designs 5a–5b). */
+  /* The mobile top bar already names these screens. */
   .mb-h1--redundant {
     display: none;
   }

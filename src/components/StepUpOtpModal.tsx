@@ -16,7 +16,7 @@ interface StepUpOtpModalProps {
 }
 
 /**
- * Step-up verification dialog (design 5f): shown when the backend answers 428
+ * Step-up verification dialog: shown when the backend answers 428
  * because a transfer/withdrawal exceeds the tier's daily limit. The user enters
  * the 6-digit code emailed to them; the parent retries the original request
  * with the same Idempotency-Key plus `stepUpOtp`.

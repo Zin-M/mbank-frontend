@@ -32,9 +32,9 @@ const Swatch: React.FC<{ fill: string; label: string }> = ({ fill, label }) => (
 );
 
 /**
- * Stacked in/out columns for the home bento (design 3b). Deliberately
- * hand-rolled rather than pulled from @ant-design/plots — the mockup's
- * proportions are the point, and it keeps the customer home light.
+ * Stacked in/out columns for the customer home page. Deliberately
+ * hand-rolled rather than pulled from @ant-design/plots — it gives exact
+ * control over the proportions and keeps the customer home light.
  */
 export const CashFlowChart: React.FC<{ days: CashFlowDay[]; title?: string }> = ({
   days,
@@ -83,7 +83,7 @@ export const CashFlowChart: React.FC<{ days: CashFlowDay[]; title?: string }> = 
               title={`${day.key} · in ${formatCurrency(day.credit)} · out ${formatCurrency(day.debit)}`}
               style={{
                 flex: 1,
-                // Keeps the columns chunky like the mockup without letting them
+                // Keeps the columns chunky without letting them
                 // sprawl on a wide card.
                 maxWidth: 72,
                 margin: '0 auto',

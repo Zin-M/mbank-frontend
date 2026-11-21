@@ -7,7 +7,7 @@ import { mb } from '../theme/customer';
 const { Text } = Typography;
 
 /**
- * `customer` is the 3b conversation drawer (design 5g) — gradient own-bubbles
+ * `customer` is the customer portal's conversation drawer — gradient own-bubbles
  * on the #f4f5f9 canvas with a white composer bar. `default` is the original
  * look, still used by the manager console.
  */

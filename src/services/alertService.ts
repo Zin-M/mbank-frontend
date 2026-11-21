@@ -8,8 +8,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Types ----------
-
 export type AlertType = 'High_Value_Transaction' | 'Suspicious_Activity';
 export type AlertResolutionStatus = 'Open' | 'Resolved' | 'Dismissed';
 export type AlertSeverity = 'high' | 'critical';
@@ -51,8 +49,6 @@ export interface AlertResolvedEvent {
   byManagerId?: string;
   at?: string;
 }
-
-// ---------- Mapping ----------
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;
@@ -124,8 +120,6 @@ export const mapAlertResolvedEvent = (payload: unknown): AlertResolvedEvent | un
     at: pickString(record, ['at']),
   };
 };
-
-// ---------- API Calls ----------
 
 export const alertService = {
   /**

@@ -26,7 +26,7 @@ const greeting = (hour: number): string => {
   return 'Good evening';
 };
 
-/** Home — the "3b" bento dashboard. */
+/** Customer home dashboard. */
 export const CustomerDashboard: React.FC = () => {
   const { customerInfo } = useAppStore();
   const navigate = useNavigate();

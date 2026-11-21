@@ -1,7 +1,5 @@
 import api from './api';
 
-// ---------- Types ----------
-
 export interface ApiResponse<T = unknown> {
   success: boolean;
   message?: string;
@@ -72,8 +70,6 @@ export interface ApiMessageResponse {
   message: string;
 }
 
-// ---------- API Calls ----------
-
 export const authService = {
   /**
    * Register a new customer account. Backend sends OTP to the provided email.
@@ -123,8 +119,6 @@ export const authService = {
   refreshToken(data: RefreshTokenInput) {
     return api.post<ApiResponse<LoginResponse>>('/auth/refresh-token', data);
   },
-
-  // ---------- Manager Auth ----------
 
   /**
    * Authenticate an active manager. Returns JWT tokens.

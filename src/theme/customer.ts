@@ -1,7 +1,6 @@
 /**
- * Design tokens for the customer surface — "Direction 3b" from the
- * `MBank Customer.dc.html` design doc: white top nav, #f4f5f9 canvas,
- * soft-elevation bento cards and the purple brand gradient.
+ * Design tokens for the customer surface: white top nav, #f4f5f9 canvas,
+ * soft-elevation cards and the purple brand gradient.
  *
  * The same palette is mirrored as CSS custom properties in
  * `src/styles/customer.css`; keep the two in step.

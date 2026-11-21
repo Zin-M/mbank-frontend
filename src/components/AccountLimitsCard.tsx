@@ -46,11 +46,11 @@ const formatCount = (value: number): string => value.toLocaleString();
 
 interface AccountLimitsCardProps {
   limits?: AccountLimits;
-  /** Home-bento version: the amount meter only (design 3b). */
+  /** Compact version for the home page: the amount meter only. */
   compact?: boolean;
 }
 
-/** Daily limits bento card (design 3b / 4a). */
+/** Daily limits card. */
 export const AccountLimitsCard: React.FC<AccountLimitsCardProps> = ({ limits, compact }) => {
   if (!limits) {
     return null;

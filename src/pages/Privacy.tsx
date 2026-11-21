@@ -1,8 +1,6 @@
 import { LegalPage } from '../components/marketing/LegalPage';
 import type { LegalSection } from '../components/marketing/LegalPage';
 
-/** Privacy Policy, implementing `MBank Privacy.dc.html`. */
-
 const sections: LegalSection[] = [
   {
     id: 'collect',

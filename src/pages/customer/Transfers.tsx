@@ -34,7 +34,7 @@ type PendingStepUp = {
   idempotencyKey: string;
 };
 
-/** Send Money — transfers (design 4b). */
+/** Send Money — transfers. */
 export const Transfers: React.FC = () => {
   const [account, setAccount] = useState<Account | undefined>();
   const [loading, setLoading] = useState(true);

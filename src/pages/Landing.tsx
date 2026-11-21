@@ -3,7 +3,7 @@ import { MarketingNav } from '../components/marketing/MarketingNav';
 import '../styles/landing.css';
 
 /**
- * Public marketing page, implementing `MBank Landing.dc.html`:
+ * Public marketing page:
  * sticky nav → hero with a floating phone mock → partner strip → features →
  * security → CTA → footer.
  */

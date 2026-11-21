@@ -20,7 +20,7 @@ interface BeneficiaryPickerProps {
 }
 
 /**
- * Saved-recipients pick-list for the transfer form (design 4b). Selecting a row
+ * Saved-recipients pick-list for the transfer form. Selecting a row
  * fills the recipient account number; rows whose target can't receive right now
  * (canReceive === false) are greyed out and not selectable.
  */
@@ -248,7 +248,6 @@ export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect, 
         )}
       </Spin>
 
-      {/* ADD RECIPIENT */}
       <Modal
         title="Add Recipient"
         rootClassName="mb-portal"
@@ -281,7 +280,6 @@ export const BeneficiaryPicker: React.FC<BeneficiaryPickerProps> = ({ onSelect, 
         </Form>
       </Modal>
 
-      {/* RENAME RECIPIENT */}
       <Modal
         title="Rename Recipient"
         rootClassName="mb-portal"

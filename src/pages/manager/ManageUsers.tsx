@@ -297,7 +297,6 @@ export const ManageUsers: React.FC = () => {
         columns={columns}
       />
 
-      {/* CREATE MANAGER MODAL */}
       <ModalForm
         title="Add New Manager"
         open={createModalVisible}
@@ -357,7 +356,6 @@ export const ManageUsers: React.FC = () => {
         />
       </ModalForm>
 
-      {/* UPDATE MANAGER MODAL */}
       <ModalForm
         title="Update Manager"
         open={updateModalVisible}

@@ -28,7 +28,7 @@ type ActionKind = 'deposit' | 'withdraw';
 
 const SUMMARY_WINDOW = 100;
 
-/** My Account — deposit & withdraw (design 4a, modal 5e). */
+/** My Account — deposit & withdraw. */
 export const Accounts: React.FC = () => {
   const [account, setAccount] = useState<Account | undefined>();
   const [limits, setLimits] = useState<AccountLimits | undefined>();
@@ -74,7 +74,7 @@ export const Accounts: React.FC = () => {
   const month = useMemo(() => summarizeMonth(history), [history]);
 
   // Before the user does anything, the receipt card shows their latest
-  // transaction (design 4a's "Last deposit · successful").
+  // transaction (e.g. "Last deposit · successful").
   const shownReceipt: TransactionResult | undefined =
     receipt ?? (history[0] ? { transaction: history[0], replayed: false } : undefined);
 
@@ -251,7 +251,7 @@ export const Accounts: React.FC = () => {
         )}
       </div>
 
-      {/* Deposit / withdraw (design 5e) */}
+      {/* Deposit / withdraw modal */}
       <Modal
         rootClassName="mb-portal"
         title={

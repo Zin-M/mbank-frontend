@@ -26,7 +26,7 @@ interface TransactionReceiptProps {
   fallbackType?: string;
 }
 
-/** Confirmation receipt card (design 4a). */
+/** Confirmation receipt card. */
 export const TransactionReceipt: React.FC<TransactionReceiptProps> = ({
   result,
   fallbackType,

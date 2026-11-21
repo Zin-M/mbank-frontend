@@ -100,7 +100,7 @@ const timeAgo = (iso?: string): string => {
 
 const PAGE_SIZE = 10;
 
-/** Support / tickets (design 4d, drawer 5g). */
+/** Support tickets, with the conversation in a drawer. */
 export const Support: React.FC = () => {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -435,7 +435,7 @@ export const Support: React.FC = () => {
         />
       </ModalForm>
 
-      {/* Conversation (design 5g) */}
+      {/* Conversation drawer */}
       <Drawer
         rootClassName="mb-portal"
         width={isMobile ? '100%' : 520}

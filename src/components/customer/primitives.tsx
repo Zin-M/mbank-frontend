@@ -2,12 +2,11 @@ import { mb, tone } from '../../theme/customer';
 import type { Tone } from '../../theme/customer';
 
 /**
- * Small building blocks shared by the customer screens in the "3b" design
- * language (see `MBank Customer.dc.html`). Layout-level classes live in
- * `src/styles/customer.css`; these cover the pieces that need props.
+ * Small building blocks shared by the customer screens. Layout-level classes
+ * live in `src/styles/customer.css`; these cover the pieces that need props.
  */
 
-/** Status / category chip — the rounded label used all over the 3b screens. */
+/** Status / category chip — the rounded label used across the customer screens. */
 export const Pill: React.FC<{
   children: React.ReactNode;
   variant?: Tone;

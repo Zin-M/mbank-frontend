@@ -7,8 +7,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Types ----------
-
 export interface Branch {
   id: string;
   name: string;
@@ -33,8 +31,6 @@ export type BranchListParams = {
   // Case-insensitive match on branch name or address.
   search?: string;
 };
-
-// ---------- Mapping ----------
 
 export const mapBranch = (item: unknown): Branch | undefined => {
   if (typeof item !== 'object' || item === null) {
@@ -82,8 +78,6 @@ const getBranchList = async (
 
   throw lastError;
 };
-
-// ---------- API Calls ----------
 
 export const branchService = {
   /**

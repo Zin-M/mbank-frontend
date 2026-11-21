@@ -9,8 +9,6 @@ import {
   type ApiListResult,
 } from './apiResponseUtils';
 
-// ---------- Types ----------
-
 export interface Manager {
   id: string;
   fullName: string;
@@ -100,8 +98,6 @@ const getFirstAvailableList = async <T>(
 
   throw lastError;
 };
-
-// ---------- API Calls ----------
 
 export const managerService = {
   /**

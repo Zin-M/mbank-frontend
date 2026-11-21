@@ -3,7 +3,7 @@ import { isCredit } from '../components/transactionHelpers';
 import type { CashFlowDay } from '../components/customer/CashFlowChart';
 
 /**
- * Month-to-date and last-7-days figures for the customer home (design 3b).
+ * Month-to-date and last-7-days figures for the customer home page.
  *
  * The API has no customer-facing aggregate endpoint — chartService is
  * manager-only — so both are derived from a page of recent transactions.

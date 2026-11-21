@@ -54,7 +54,6 @@ export const ManagerLogin: React.FC = () => {
 
   return (
     <div className="auth-card">
-      {/* Logo */}
       <div className="auth-logo">
         <div
           className="auth-logo-icon"

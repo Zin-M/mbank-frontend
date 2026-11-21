@@ -86,7 +86,6 @@ const downloadCsv = async (
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const reportService = {
-  // ----- Manager reports (/manager/reports/*) -----
   kycPending: {
     fetch: (params?: KycPendingParams) => fetchJson('/manager/reports/kyc-pending', params),
     downloadCsv: (params?: KycPendingParams) =>
@@ -111,7 +110,6 @@ export const reportService = {
       downloadCsv('/manager/reports/audit-logs', `audit-log-${stamp()}.csv`, params),
   },
 
-  // ----- Customer statement (/reports/statement) -----
   statement: {
     fetch: (params?: StatementParams) => fetchJson('/reports/statement', params),
     downloadCsv: (params?: StatementParams) =>
