@@ -31,5 +31,6 @@ dist-ssr
 # the repo so a build does not depend on dashboard configuration being right.
 !.env.production
 
-# Agent metadata
+# Agent / AI-tool metadata
 .gemini/
+.claude/
