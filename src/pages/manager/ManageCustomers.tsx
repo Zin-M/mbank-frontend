@@ -13,7 +13,15 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { CrownOutlined, DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  CrownOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  LockOutlined,
+  PlusOutlined,
+  UnlockOutlined,
+} from '@ant-design/icons';
 import {
   ModalForm,
   ProFormSelect,
@@ -29,6 +37,7 @@ import type {
   CreateCustomerInput,
   Customer,
   CustomerDetail,
+  CustomerFreezeInput,
   UpdateCustomerInput,
 } from '../../services/customerService';
 import { accountTierService } from '../../services/accountTierService';
@@ -125,6 +134,8 @@ export const ManageCustomers: React.FC = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   const [tiers, setTiers] = useState<AccountTier[]>([]);
   const [tierRow, setTierRow] = useState<Customer>();
+  const [freezeRow, setFreezeRow] = useState<Customer>();
+  const isUnfreezing = freezeRow?.status === 'Frozen';
 
   useEffect(() => {
     accountTierService
@@ -206,10 +217,24 @@ export const ManageCustomers: React.FC = () => {
       return false;
     }
 
+    const payload = cleanUpdateFields(fields);
+
+    // Only send status when it actually changed. Re-sending the current status
+    // made every edit of a Frozen customer fail validation, and re-sending
+    // 'Active' overwrote who originally approved the customer. Freeze state is
+    // never changed from here — that goes through the Freeze/Unfreeze action.
+    if (
+      payload.status === currentRow.status
+      || payload.status === 'Frozen'
+      || currentRow.status === 'Frozen'
+    ) {
+      delete payload.status;
+    }
+
     const hide = message.loading('Updating customer...');
 
     try {
-      await customerService.updateCustomer(currentRow.id, cleanUpdateFields(fields));
+      await customerService.updateCustomer(currentRow.id, payload);
       hide();
       message.success('Customer updated successfully');
       handleUpdateModalVisible(false);
@@ -218,6 +243,35 @@ export const ManageCustomers: React.FC = () => {
     } catch (error) {
       hide();
       message.error(getErrorMessage(error, 'Updating customer failed, please try again.'));
+      return false;
+    }
+  };
+
+  const handleFreezeToggle = async (fields: CustomerFreezeInput) => {
+    if (!freezeRow?.id) {
+      return false;
+    }
+
+    const unfreezing = freezeRow.status === 'Frozen';
+    const hide = message.loading(unfreezing ? 'Unfreezing account...' : 'Freezing account...');
+    const data = { reason: fields.reason?.trim() || undefined };
+
+    try {
+      if (unfreezing) {
+        await customerService.unfreezeCustomer(freezeRow.id, data);
+      } else {
+        await customerService.freezeCustomer(freezeRow.id, data);
+      }
+      hide();
+      message.success(unfreezing ? 'Account unfrozen successfully' : 'Account frozen successfully');
+      setFreezeRow(undefined);
+      actionRef.current?.reload();
+      return true;
+    } catch (error) {
+      hide();
+      message.error(
+        getErrorMessage(error, unfreezing ? 'Unfreezing failed, please try again.' : 'Freezing failed, please try again.'),
+      );
       return false;
     }
   };
@@ -348,6 +402,17 @@ export const ManageCustomers: React.FC = () => {
           <Button type="link" icon={<CrownOutlined />} onClick={() => setTierRow(record)}>
             Tier
           </Button>
+          {/* Backend only allows Active -> Frozen and Frozen -> Active. */}
+          {record.status === 'Active' && (
+            <Button type="link" danger icon={<LockOutlined />} onClick={() => setFreezeRow(record)}>
+              Freeze
+            </Button>
+          )}
+          {record.status === 'Frozen' && (
+            <Button type="link" icon={<UnlockOutlined />} onClick={() => setFreezeRow(record)}>
+              Unfreeze
+            </Button>
+          )}
           <Popconfirm
             title="Are you sure you want to delete this customer?"
             onConfirm={() => handleDelete(record.id)}
@@ -498,13 +563,16 @@ export const ManageCustomers: React.FC = () => {
         <ProFormSelect
           name="status"
           label="Status"
-          valueEnum={{
-            Unverified: 'Unverified',
-            Pending_Approval: 'Pending Approval',
-            Active: 'Active',
-            Frozen: 'Frozen',
-            Rejected: 'Rejected',
-          }}
+          disabled={currentRow?.status === 'Frozen'}
+          options={[
+            { label: 'Unverified', value: 'Unverified' },
+            { label: 'Pending Approval', value: 'Pending_Approval' },
+            { label: 'Active', value: 'Active' },
+            { label: 'Rejected', value: 'Rejected' },
+            // Shown so a frozen customer's status still displays, but not selectable.
+            { label: 'Frozen', value: 'Frozen', disabled: true },
+          ]}
+          extra="To freeze or unfreeze an account, use the Freeze / Unfreeze action in the table."
         />
         <ProFormSwitch
           name="isActive"
@@ -530,6 +598,35 @@ export const ManageCustomers: React.FC = () => {
           placeholder={tiers.length === 0 ? 'No tiers available' : 'Select a tier'}
           extra="Manually overrides the customer's tier, bypassing automatic qualification."
         />
+        <ProFormTextArea
+          name="reason"
+          label="Reason"
+          placeholder="Optional note for the audit trail (max 500 characters)"
+          fieldProps={{ maxLength: 500, showCount: true, rows: 3 }}
+        />
+      </ModalForm>
+
+      <ModalForm<CustomerFreezeInput>
+        title={`${isUnfreezing ? 'Unfreeze' : 'Freeze'} Account${freezeRow ? ` — ${freezeRow.fullName}` : ''}`}
+        open={freezeRow !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setFreezeRow(undefined);
+        }}
+        onFinish={handleFreezeToggle}
+        modalProps={{
+          destroyOnClose: true,
+          maskClosable: false,
+          okText: isUnfreezing ? 'Unfreeze' : 'Freeze',
+          okButtonProps: { danger: !isUnfreezing },
+          cancelText: 'Cancel',
+        }}
+        submitter={{ searchConfig: { submitText: isUnfreezing ? 'Unfreeze' : 'Freeze', resetText: 'Cancel' } }}
+      >
+        <Typography.Paragraph type="secondary">
+          {isUnfreezing
+            ? 'The customer will be able to deposit, withdraw and transfer again.'
+            : 'A frozen customer is blocked from all deposits, withdrawals and transfers (sending and receiving) until unfrozen.'}
+        </Typography.Paragraph>
         <ProFormTextArea
           name="reason"
           label="Reason"

@@ -60,6 +60,10 @@ export interface ChangeCustomerTierInput {
   reason?: string;
 }
 
+export interface CustomerFreezeInput {
+  reason?: string;
+}
+
 // Realtime payload for `customer:registered`, emitted to managers when a new
 // customer signs up and needs approval.
 export interface CustomerRegisteredEvent {
@@ -271,5 +275,15 @@ export const customerService = {
   // Manually override a customer's account tier.
   changeCustomerTier(customerId: string, data: ChangeCustomerTierInput) {
     return api.patch<ApiResponse<unknown>>(`/manager/customers/${customerId}/tier`, data);
+  },
+
+  // Freeze / unfreeze go through their own endpoints (not the general PATCH),
+  // because the backend audits + broadcasts them and rejects 'Frozen' on PATCH.
+  freezeCustomer(customerId: string, data: CustomerFreezeInput = {}) {
+    return api.post<ApiResponse<unknown>>(`/manager/customers/${customerId}/freeze`, data);
+  },
+
+  unfreezeCustomer(customerId: string, data: CustomerFreezeInput = {}) {
+    return api.post<ApiResponse<unknown>>(`/manager/customers/${customerId}/unfreeze`, data);
   },
 };
